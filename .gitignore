@@ -1,0 +1,6 @@
+/build/
+/.gradle/
+/run/
+/.idea/
+*.iml
+/设想.txt
