@@ -5,9 +5,18 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.attachment.v1.*;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -22,6 +31,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class CreeperDiversity implements ModInitializer {
     public static final String ID = "creeperdiversity";
     public static final Map<Block, MimicBlock> ROCKS = new LinkedHashMap<>();
+    static final Map<Block, SpawnEggItem> EGGS = new LinkedHashMap<>();
+    static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("variants"));
     public static final AttachmentType<String> SKIN = AttachmentRegistry.create(id("rock"), builder -> builder
         .persistent(Codec.STRING)
         .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
@@ -44,9 +55,24 @@ public final class CreeperDiversity implements ModInitializer {
             var itemKey = ResourceKey.create(Registries.ITEM, id(name + "_creeper"));
             Registry.register(BuiltInRegistries.ITEM, itemKey,
                 new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
+            var eggKey = ResourceKey.create(Registries.ITEM, id(name + "_creeper_spawn_egg"));
+            // Use the same persisted Fabric attachment as a woken creeper, including
+            // when vanilla transfers the egg's entity data into a spawner.
+            var attachments = new CompoundTag();
+            attachments.putString(id("rock").toString(), name);
+            var data = new CompoundTag();
+            data.put("fabric:attachments", attachments);
+            var egg = new SpawnEggItem(new Item.Properties().setId(eggKey).spawnEgg(EntityTypes.CREEPER)
+                .component(DataComponents.ENTITY_DATA, TypedEntityData.of(EntityTypes.CREEPER, data)));
+            EGGS.put(rock, Registry.register(BuiltInRegistries.ITEM, eggKey, egg));
         }
-        CreativeModeTabEvents.modifyOutputEvent(ResourceKey.create(Registries.CREATIVE_MODE_TAB,
-            Identifier.withDefaultNamespace("natural_blocks"))).register(output -> ROCKS.values().forEach(output::accept));
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, TAB, FabricCreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.creeperdiversity.variants"))
+            .icon(() -> new ItemStack(EGGS.get(Blocks.STONE))).build());
+        CreativeModeTabEvents.modifyOutputEvent(TAB).register(output -> {
+            ROCKS.values().forEach(output::accept);
+            EGGS.values().forEach(output::accept);
+        });
         ServerChunkEvents.CHUNK_LOAD.register(RockGeneration::generate);
     }
 }

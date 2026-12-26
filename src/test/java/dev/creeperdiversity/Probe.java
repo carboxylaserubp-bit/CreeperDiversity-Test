@@ -42,8 +42,8 @@ public final class Probe {
         Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
         dev.creeperdiversity.client.AssetTest.run();
         check(CreeperDiversity.ROCKS.size() == 10, "registry");
-        check(MimicBlock.triggers(GameType.SURVIVAL, 1024) && MimicBlock.triggers(GameType.CREATIVE, 0)
-            && !MimicBlock.triggers(GameType.SURVIVAL, 1024.01)
+        check(MimicBlock.triggers(GameType.SURVIVAL, 36) && MimicBlock.triggers(GameType.CREATIVE, 0)
+            && !MimicBlock.triggers(GameType.SURVIVAL, 36.01)
             && !MimicBlock.triggers(GameType.ADVENTURE, 0)
             && !MimicBlock.triggers(GameType.SPECTATOR, 0), "range and modes");
         System.out.println("PASS registry, renderer mixin, modes and radius");
@@ -53,10 +53,58 @@ public final class Probe {
         var init = GameTestServer.class.getDeclaredMethod("initServer");
         init.setAccessible(true);
         init.invoke(server);
+        eggs(server.overworld());
+        survey(server.overworld());
         exercise(server.overworld());
         proximity(server.overworld());
         generation(server.overworld());
         System.out.println("PASS CreeperDiversity");
+    }
+
+    private static void eggs(ServerLevel level) {
+        var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
+        tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
+            level.enabledFeatures(), true, level.registryAccess()));
+        check(tab.getDisplayItems().size() == 20, "creative tab");
+        check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
+            == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
+        var pos = new BlockPos(8, 160, 8);
+        level.getChunkAt(pos);
+        for (var entry : CreeperDiversity.EGGS.entrySet()) {
+            var stack = new ItemStack(entry.getValue());
+            var mimic = CreeperDiversity.ROCKS.get(entry.getKey());
+            check(tab.contains(stack) && tab.contains(new ItemStack(mimic)), "tab entry " + mimic.skin);
+            var type = net.minecraft.world.item.SpawnEggItem.getType(stack);
+            check(type == EntityTypes.CREEPER, "egg type");
+            var mob = type.spawn(level, stack, null, pos, net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE, false, false);
+            check(mob != null && mimic.skin.equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN)),
+                "egg attachment " + mimic.skin);
+            mob.discard();
+        }
+        System.out.println("PASS 20 creative entries, 10 egg spawns and vanilla lookup");
+    }
+
+    private static void survey(ServerLevel level) {
+        int[] found = new int[3];
+        int refs = 0, starts = 0;
+        for (int x = 12; x < 24; x++) for (int z = 12; z < 24; z++) {
+            var chunk = level.getChunk(x, z);
+            if (!chunk.getAllReferences().isEmpty()) refs++;
+            if (!chunk.getAllStarts().isEmpty()) starts++;
+            int before = found[0];
+            chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock, (pos, state) -> {
+                found[0]++;
+                var front = pos.relative(state.getValue(MimicBlock.FACING));
+                if (chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+                        front.getX() & 15, front.getZ() & 15) > pos.getY()) found[1]++;
+                if (chunk.getBlockState(front.below(2)).isFaceSturdy(chunk, front.below(2), Direction.UP)) found[2]++;
+                check(chunk.getBlockTicks().hasScheduledTick(pos, state.getBlock()), "natural tick");
+            });
+            check(found[0] - before <= 1, "one per natural chunk");
+        }
+        check(found[0] > 0 && found[1] > 0 && found[2] == found[0], "walkable natural caves");
+        System.out.println("SURVEY seed " + level.getSeed() + " 144 chunks, total " + found[0]
+            + ", covered " + found[1] + ", walkable " + found[2] + ", refs " + refs + ", starts " + starts);
     }
 
     private static void proximity(ServerLevel level) {
@@ -84,10 +132,20 @@ public final class Probe {
         check(level.getBlockState(top) == state, "no player");
         level.players().add(visitor);
         try {
-            visitor.setPos(40.51, 128.5, 8.5);
+            visitor.setPos(8.5, 128.5, 2.49);
             tick.run();
-            check(level.getBlockState(top) == state, "outside 32");
-            visitor.setPos(40.5, 128.5, 8.5);
+            check(level.getBlockState(top) == state, "outside 6");
+            visitor.setPos(8.5, 128.5, 11.5);
+            tick.run();
+            check(level.getBlockState(top) == state, "behind face");
+            visitor.setPos(8.5, 128.5, 2.5);
+            var barrier = top.relative(Direction.NORTH, 3);
+            level.setBlockAndUpdate(barrier, Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(barrier.above(), Blocks.STONE.defaultBlockState());
+            tick.run();
+            check(level.getBlockState(top) == state, "blocked line of sight");
+            level.setBlockAndUpdate(barrier, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(barrier.above(), Blocks.AIR.defaultBlockState());
             visitor.mode = GameType.SPECTATOR;
             tick.run();
             check(level.getBlockState(top) == state, "spectator");
@@ -108,7 +166,7 @@ public final class Probe {
                 level.setBlockAndUpdate(top.below(), Blocks.STONE.defaultBlockState());
                 level.setBlockAndUpdate(top, state);
                 tick.run();
-                check(level.getBlockState(top).isAir(), mode + " 32-block boundary");
+                check(level.getBlockState(top).isAir(), mode + " 6-block boundary");
             }
         } finally {
             level.players().remove(visitor);
@@ -124,7 +182,12 @@ public final class Probe {
         for (int i = 0; i < 96; i++) {
             var pos = new net.minecraft.world.level.ChunkPos(100 + i, 100);
             var chunk = new net.minecraft.world.level.chunk.LevelChunk(level, pos);
-            for (int x = 4; x < 12; x += 2) {
+            for (int x = 1; x < 15; x++) for (int z = 1; z < 15; z++) {
+                var floor = new BlockPos(pos.getBlockX(x), 126, pos.getBlockZ(z));
+                chunk.setBlockState(floor, Blocks.STONE.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+                chunk.setBlockState(floor.above(5), Blocks.STONE.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+            }
+            for (int x = 4; x < 12; x += 3) {
                 for (int z = 4; z < 12; z++) {
                     var top = new BlockPos(pos.getBlockX(x), 128, pos.getBlockZ(z));
                     chunk.setBlockState(top, Blocks.STONE.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
@@ -142,7 +205,7 @@ public final class Probe {
             check(n <= 1, "per-chunk limit");
             placed += n;
         }
-        check(placed > 0 && placed < 32, "rare generation");
+        check(placed > 0 && placed < 55, "rare generation");
         System.out.println("PASS simulated walls: plains " + placed + "/96, deep dark 0/96, existing 0/96");
     }
 
@@ -202,6 +265,7 @@ public final class Probe {
             var entities = level.getEntities(EntityTypes.CREEPER, new AABB(base).inflate(2), e -> e.isAlive());
             check(entities.size() == 1, "expected one creeper, got " + entities.size());
             var entity = entities.getFirst();
+            check(entity.getDeltaMovement().z < 0, "step toward open side");
             check(mimic.skin.equals(((AttachmentTarget) entity).getAttached(CreeperDiversity.SKIN)), "skin");
             var reporter = net.minecraft.util.ProblemReporter.DISCARDING;
             var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());

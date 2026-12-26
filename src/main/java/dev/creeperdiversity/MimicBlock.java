@@ -15,9 +15,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class MimicBlock extends HorizontalDirectionalBlock {
-    static final int INTERVAL = 20;
+    static final int INTERVAL = 5;
+    static final int RANGE = 6;
     final Block rock;
     public final String skin;
 
@@ -51,18 +54,25 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
     }
 
     static boolean triggers(GameType mode, double distanceSquared) {
-        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE) && distanceSquared <= 32 * 32;
+        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE) && distanceSquared <= RANGE * RANGE;
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos top, RandomSource random) {
         if (level.getDifficulty() != Difficulty.PEACEFUL && level.isSpawningMonsters()) {
+            Direction face = state.getValue(FACING);
+            Vec3 origin = Vec3.atCenterOf(top).relative(face, .501);
             for (var player : level.players()) {
-                if (player.isAlive() && triggers(player.gameMode(),
-                        player.distanceToSqr(top.getX() + .5, top.getY() + .5, top.getZ() + .5))) {
-                    if (awaken(state, level, top)) return;
-                    break;
-                }
+                if (!player.isAlive() || !triggers(player.gameMode(),
+                        player.distanceToSqr(top.getX() + .5, top.getY() + .5, top.getZ() + .5))) continue;
+                // The player can have their back turned, but the rock must see the player.
+                Vec3 eyes = player.getEyePosition();
+                if (eyes.subtract(origin).dot(face.getUnitVec3()) <= 0
+                        || !level.isLoaded(top.relative(face))) continue;
+                var sight = new ClipContext(origin, eyes, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
+                if (level.clip(sight).getType() != HitResult.Type.MISS) continue;
+                if (awaken(state, level, top)) return;
+                break;
             }
         }
         level.scheduleTick(top, this, INTERVAL);
@@ -105,6 +115,8 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
             level.updateNeighborsAt(pos, pos.equals(top) ? this : rock);
             air.updateNeighbourShapes(level, pos, UPDATE_ALL);
         }
+        // A short step into the opening. Fuse timing and target selection remain vanilla.
+        creeper.setDeltaMovement(side.getStepX() * .23, .11, side.getStepZ() * .23);
         return true;
     }
 }

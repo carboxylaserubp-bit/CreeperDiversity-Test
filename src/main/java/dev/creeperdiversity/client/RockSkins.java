@@ -5,6 +5,10 @@ import dev.creeperdiversity.CreeperDiversity;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
+import net.minecraft.client.color.block.BlockTintSources;
+import net.minecraft.world.level.block.Block;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
@@ -19,6 +23,9 @@ public final class RockSkins implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        var tints = Arrays.stream(Face.LIGHT)
+            .mapToObj(light -> BlockTintSources.constant(0xff000000 | light * 0x010101)).toList();
+        BlockColorRegistry.register(tints, CreeperDiversity.ROCKS.values().toArray(Block[]::new));
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             for (var mimic : CreeperDiversity.ROCKS.values()) {
                 Identifier id = CreeperDiversity.id("textures/entity/" + mimic.skin + ".png");
@@ -51,8 +58,8 @@ public final class RockSkins implements ClientModInitializer {
                 int color = rock.getPixel(x % (16 * scale) * size / (16 * scale),
                                           y % (16 * scale) * size / (16 * scale));
                 int u = x / scale - 8, v = y / scale - 8;
-                if (u >= 0 && u < 8 && v >= 0 && v < 8 && Face.PIXELS[v].charAt(u) == '#') {
-                    color = (color >>> 3) & 0x1f1f1f;
+                if (u >= 0 && u < 8 && v >= 0 && v < 8) {
+                    color = Face.shade(color, u, v);
                 }
                 skin.setPixel(x, y, color | 0xff000000);
             }

@@ -36,7 +36,8 @@ $files = (Get-ChildItem src/main/java -Recurse -Filter '*.java').FullName
 Assert-ExitCode
 node tools/resources.mjs "$work/resources"
 Assert-ExitCode
-$mod = "$PSScriptRoot/build/libs/creeperdiversity-0.1.0+26.3.jar"
+$version = (Get-Content -Raw src/main/resources/fabric.mod.json | ConvertFrom-Json).version
+$mod = "$PSScriptRoot/build/libs/creeperdiversity-$version+26.3.jar"
 & "$bin/jar.exe" cf $mod -C "$work/classes" . -C src/main/resources . -C "$work/resources" .
 Assert-ExitCode
 Write-Host "Built $mod"

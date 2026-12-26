@@ -1,6 +1,7 @@
 import {readFileSync, mkdirSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import assert from "node:assert/strict";
+import {egg} from "./eggs.mjs";
 
 const root = process.argv[2] || "build/resources";
 const rocks = {
@@ -15,28 +16,34 @@ const output = (path, obj) => {
   writeFileSync(file, JSON.stringify(obj, null, 2) + "\n");
 };
 const asset = (name, obj) => output("assets/" + ns + "/" + name, obj);
-const pattern = [...readFileSync("src/main/java/dev/creeperdiversity/client/Face.java", "utf8")
-  .matchAll(/"([.#]{8})"/g)].map(match => match[1]);
+const face = readFileSync("src/main/java/dev/creeperdiversity/client/Face.java", "utf8");
+const lights = face.match(/LIGHT = \{([\d, ]+)\}/)[1].split(",").map(Number);
+const tints = lights.map(n => ({type: "minecraft:constant", value: 0xff000000 | n * 0x010101}));
+const pattern = [...face.matchAll(/"([.0-9]{8})"/g)].map(match => match[1]);
 assert.equal(pattern.length, 8);
 const mask = [];
 for (const [row, pixels] of pattern.entries()) {
-  for (const run of pixels.matchAll(/#+/g)) {
+  for (const run of pixels.matchAll(/(\d)\1*/g)) {
     const x = 16 - 2 * run.index;
     const y = 16 - 2 * row;
+    const tintindex = Number(run[1]);
+    assert(tintindex < tints.length);
     mask.push({
       from: [x - run[0].length * 2, y - 2, -0.025], to: [x, y, 0],
-      faces: {north: {texture: "#ink", cullface: "north"}}
+      faces: {north: {texture: "#side", cullface: "north", tintindex}}
     });
   }
 }
 const names = {zh_cn: {}, en_us: {}};
+names.zh_cn["itemGroup.creeperdiversity.variants"] = "苦力怕变种";
+names.en_us["itemGroup.creeperdiversity.variants"] = "Creeper Diversity";
 const values = [];
 const sides = ["north","east","south","west"];
 const faces = Object.fromEntries([...sides,"up","down"].map(face =>
   [face, {texture: "#" + face, cullface: face}]));
 asset("models/block/mimic", {
   parent: "minecraft:block/block",
-  textures: {particle: "#side", ink: "minecraft:block/black_concrete",
+  textures: {particle: "#side",
     ...Object.fromEntries(sides.map(face => [face, "#side"]))},
   elements: [{from: [0,0,0], to: [16,16,16], faces}, ...mask]
 });
@@ -50,10 +57,20 @@ for (const [rock, zh] of Object.entries(rocks)) {
   asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
   asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
-  asset("items/" + id, {model: {type: "minecraft:model", model}});
+  asset("items/" + id, {model: {type: "minecraft:model", model, tints}});
   const key = "block." + ns + "." + id;
   names.zh_cn[key] = zh + "苦力怕方块";
   names.en_us[key] = rock.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) + " Creeper Block";
+  const eggId = id + "_spawn_egg";
+  const eggKey = "item." + ns + "." + eggId;
+  names.zh_cn[eggKey] = zh + "苦力怕刷怪蛋";
+  names.en_us[eggKey] = names.en_us[key].replace(/ Block$/, " Spawn Egg");
+  const icon = ns + ":item/" + eggId;
+  asset("items/" + eggId, {model: {type: "minecraft:model", model: icon}});
+  asset("models/item/" + eggId, {parent: "minecraft:item/generated", textures: {layer0: icon}});
+  const png = join(root, "assets", ns, "textures/item", eggId + ".png");
+  mkdirSync(dirname(png), {recursive: true});
+  writeFileSync(png, egg(rock));
   values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);

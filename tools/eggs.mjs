@@ -1,0 +1,73 @@
+import {crc32, deflateSync} from "node:zlib";
+import assert from "node:assert/strict";
+
+// Original 16px icons. The same silhouette and shadow direction hold the set
+// together. Speckles and strata vary with the material.
+const colors = {
+  stone:           [0x89898b, 0x68696c, 0xb1b1b3],
+  granite:         [0xad7461, 0x744e47, 0xd9a58a],
+  andesite:        [0x909596, 0x54585c, 0xc4c7c6],
+  diorite:         [0xc6c5c2, 0x727174, 0xf5f3ed],
+  sandstone:       [0xe6d299, 0xc5a967, 0xfff1bf],
+  red_sandstone:   [0xc76c28, 0x93401c, 0xe89946],
+  calcite:         [0xe1deda, 0xaca5ac, 0xfffcf8],
+  deepslate:       [0x575560, 0x36343e, 0x82818a],
+  tuff:            [0x767e70, 0x4c544e, 0xa1a191],
+  dripstone_block: [0x956c56, 0x634838, 0xbb9376]
+};
+const rows = [
+  "................",
+  "......oooo......",
+  ".....ohhhho.....",
+  "....ohhhmmmo....",
+  "...ohhhmmmmso...",
+  "...ohmmmmmmso...",
+  "..ohmDDmmDDmso..",
+  "..ohmDKmmKDmso..",
+  ".ohhmmmDDmmmwso.",
+  ".ohmmmDKKDmmwso.",
+  ".ommmDKKKKDmwso.",
+  ".omwmDKwwKDwsso.",
+  "..owmDwwwwDwso..",
+  "..oswwwwwwwsso..",
+  "...oossssssoo...",
+  ".....oooooo....."
+];
+
+function uint(n) {
+  const b = Buffer.alloc(4);
+  b.writeUInt32BE(n);
+  return b;
+}
+
+function chunk(type, data) {
+  const block = Buffer.concat([Buffer.from(type), data]);
+  return Buffer.concat([uint(data.length), block, uint(crc32(block))]);
+}
+
+export function egg(rock) {
+  const palette = colors[rock];
+  const salt = Object.keys(colors).indexOf(rock);
+  const light = {o: .34, h: 1.22, m: 1, w: .86, s: .64, D: .32, K: .12};
+  const scan = Buffer.alloc(16 * 65);
+  for (let y = 0; y < 16; y++) {
+    assert.equal(rows[y].length, 16);
+    for (let x = 0; x < 16; x++) {
+      const pixel = rows[y][x];
+      if (pixel === ".") continue;
+      const grain = ((x * 17 + y * 11 + x * y * 7 + salt * 13) % 23);
+      const stripe = rock.endsWith("sandstone") && (y === 5 || y === 12);
+      const fleck = "hmws".includes(pixel) ? (stripe || grain < 4 ? 1 : grain > 19 ? 2 : 0) : 0;
+      const offset = y * 65 + 1 + x * 4;
+      for (let k = 0; k < 3; k++) {
+        const c = (palette[fleck] >>> (16 - k * 8)) & 255;
+        const shine = pixel === "h" && x + y < 10 ? 32 : 0;
+        scan[offset + k] = Math.min(255, Math.round(c * light[pixel] + shine));
+      }
+      scan[offset + 3] = 255;
+    }
+  }
+  const header = Buffer.concat([uint(16), uint(16), Buffer.from([8, 6, 0, 0, 0])]);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header),
+    chunk("IDAT", deflateSync(scan)), chunk("IEND", Buffer.alloc(0))]);
+}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "CreeperDiversity",
   "description": "Ten kinds of rock camouflage for vanilla creepers.",
   "environment": "*",
