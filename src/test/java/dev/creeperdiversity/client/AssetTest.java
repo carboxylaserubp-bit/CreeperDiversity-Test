@@ -35,7 +35,8 @@ public final class AssetTest {
                  var skin = RockSkins.compose(rock)) {
                 if (skin.getWidth() != 64 || skin.getHeight() != 32 ||
                     skin.getPixel(8, 8) != rock.getPixel(8, 8) ||
-                    (skin.getPixel(10, 9) & 0xffffff) >= 0x202020) {
+                    skin.getPixel(10, 9) != rock.getPixel(10, 9) ||
+                    (skin.getPixel(10, 11) & 0xffffff) >= 0x202020) {
                     throw new AssertionError(path);
                 }
                 for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
@@ -45,6 +46,14 @@ public final class AssetTest {
             }
         }
         var tones = new java.util.HashSet<Integer>();
+        try (var gray = new NativeImage(16, 16, true)) {
+            gray.setPixel(0, 0, 0xff696969);
+            gray.setPixel(1, 0, 0xff919191);
+            try (var contrast = RockSkins.compose(gray, true)) {
+                if ((contrast.getPixel(0, 0) & 255) != 85 || (contrast.getPixel(1, 0) & 255) != 165)
+                    throw new AssertionError("classic stone contrast");
+            }
+        }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
         System.out.println("PASS block models, 10 distinct egg icons and six-tone skins");

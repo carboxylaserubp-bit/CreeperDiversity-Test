@@ -5,14 +5,14 @@ package dev.creeperdiversity.client;
 final class Face {
     static final int[] LIGHT = {14, 38, 74, 119, 168, 212};
     static final String[] PIXELS = {
-        ".....55.",
-        "5105502.",
-        ".0244115",
-        ".543135.",
-        ".421024.",
-        ".2101125",
-        "5104313.",
-        ".354.54."
+        "........",
+        "........",
+        ".21..23.",
+        ".105.01.",
+        "...12...",
+        ".521014.",
+        "..1000..",
+        "..3..2.."
     };
 
     static int shade(int color, int x, int y) {

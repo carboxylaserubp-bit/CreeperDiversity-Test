@@ -117,6 +117,8 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         }
         // A short step into the opening. Fuse timing and target selection remain vanilla.
         creeper.setDeltaMovement(side.getStepX() * .23, .11, side.getStepZ() * .23);
+        // Use the vanilla spawner event only after the full conversion succeeds.
+        creeper.spawnAnim();
         return true;
     }
 }

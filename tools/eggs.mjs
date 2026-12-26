@@ -18,20 +18,20 @@ const colors = {
 const rows = [
   "................",
   "......oooo......",
-  ".....ohhhho.....",
-  "....ohhhmmmo....",
-  "...ohhhmmmmso...",
-  "...ohmmmmmmso...",
-  "..ohmDDmmDDmso..",
-  "..ohmDKmmKDmso..",
-  ".ohhmmmDDmmmwso.",
-  ".ohmmmDKKDmmwso.",
-  ".ommmDKKKKDmwso.",
-  ".omwmDKwwKDwsso.",
-  "..owmDwwwwDwso..",
-  "..oswwwwwwwsso..",
-  "...oossssssoo...",
-  ".....oooooo....."
+  ".....ohhmho.....",
+  "....ohmhmmso....",
+  "...ohhhmhmwso...",
+  "...ohmmmmmwso...",
+  "..ohmDDmmKDmso..",
+  "..ohmDKwmDDwso..",
+  "..omhmmDKmmwso..",
+  "..ohwmDKKKmwso..",
+  "..ommmKKKDwwso..",
+  "...owmDmwKwso...",
+  "...oswmwmwsso...",
+  "....oossssoo....",
+  "......oooo......",
+  "................"
 ];
 
 function uint(n) {
@@ -48,7 +48,7 @@ function chunk(type, data) {
 export function egg(rock) {
   const palette = colors[rock];
   const salt = Object.keys(colors).indexOf(rock);
-  const light = {o: .34, h: 1.22, m: 1, w: .86, s: .64, D: .32, K: .12};
+  const light = {o: .29, h: 1.26, m: 1, w: .83, s: .62, D: .26, K: .08};
   const scan = Buffer.alloc(16 * 65);
   for (let y = 0; y < 16; y++) {
     assert.equal(rows[y].length, 16);
@@ -57,7 +57,7 @@ export function egg(rock) {
       if (pixel === ".") continue;
       const grain = ((x * 17 + y * 11 + x * y * 7 + salt * 13) % 23);
       const stripe = rock.endsWith("sandstone") && (y === 5 || y === 12);
-      const fleck = "hmws".includes(pixel) ? (stripe || grain < 4 ? 1 : grain > 19 ? 2 : 0) : 0;
+      const fleck = "hmws".includes(pixel) ? (stripe || grain < 6 ? 1 : grain > 16 ? 2 : 0) : 0;
       const offset = y * 65 + 1 + x * 4;
       for (let k = 0; k < 3; k++) {
         const c = (palette[fleck] >>> (16 - k * 8)) & 255;
