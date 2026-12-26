@@ -1,0 +1,110 @@
+package dev.creeperdiversity;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+
+public final class MimicBlock extends HorizontalDirectionalBlock {
+    static final int INTERVAL = 20;
+    final Block rock;
+    public final String skin;
+
+    MimicBlock(Properties properties, Block rock, String skin) {
+        super(properties);
+        this.rock = rock;
+        this.skin = skin;
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Direction face = context.getClickedFace();
+        if (face.getAxis().isVertical()) face = context.getHorizontalDirection().getOpposite();
+        return defaultBlockState().setValue(FACING, face);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+        if (!level.isClientSide()) level.scheduleTick(pos, this, INTERVAL);
+    }
+
+    static boolean open(BlockGetter world, BlockPos top, Direction side) {
+        BlockPos front = top.relative(side);
+        return world.getBlockState(front).isAir() && world.getBlockState(front.below()).isAir();
+    }
+
+    static boolean triggers(GameType mode, double distanceSquared) {
+        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE) && distanceSquared <= 32 * 32;
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos top, RandomSource random) {
+        if (level.getDifficulty() != Difficulty.PEACEFUL && level.isSpawningMonsters()) {
+            for (var player : level.players()) {
+                if (player.isAlive() && triggers(player.gameMode(),
+                        player.distanceToSqr(top.getX() + .5, top.getY() + .5, top.getZ() + .5))) {
+                    if (awaken(state, level, top)) return;
+                    break;
+                }
+            }
+        }
+        level.scheduleTick(top, this, INTERVAL);
+    }
+
+    boolean awaken(BlockState state, ServerLevel level, BlockPos top) {
+        Direction side = state.getValue(FACING);
+        BlockPos base = top.below();
+        BlockState lower = level.getBlockState(base);
+        if (level.getBlockState(top) != state || lower.getBlock() != rock ||
+                !level.isLoaded(top.relative(side)) || !open(level, top, side)) return false;
+        var creeper = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
+        if (creeper == null) return false;
+        creeper.snapTo(base.getX() + .5, base.getY(), base.getZ() + .5, side.toYRot(), 0);
+        creeper.setYHeadRot(side.toYRot());
+        creeper.setYBodyRot(side.toYRot());
+        ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, skin);
+
+        // Insert first. A rejected entity must never consume either block. Recheck
+        // after third-party spawn callbacks, before changing the world.
+        if (!level.addFreshEntity(creeper)) return false;
+        if (creeper.isRemoved() || level.getBlockState(top) != state || level.getBlockState(base) != lower
+                || !open(level, top, side)) {
+            creeper.discard();
+            return false;
+        }
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int flags = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;
+        if (!level.setBlock(top, air, flags)) {
+            creeper.discard();
+            return false;
+        }
+        if (level.getBlockState(base) != lower || !level.setBlock(base, air, flags)) {
+            if (level.getBlockState(top).isAir()) level.setBlockAndUpdate(top, state);
+            creeper.discard();
+            return false;
+        }
+        // Notify supports only once the complete two-block opening exists.
+        for (BlockPos pos : new BlockPos[]{top, base}) {
+            level.updateNeighborsAt(pos, pos.equals(top) ? this : rock);
+            air.updateNeighbourShapes(level, pos, UPDATE_ALL);
+        }
+        return true;
+    }
+}

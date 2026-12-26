@@ -1,0 +1,216 @@
+package dev.creeperdiversity;
+
+import java.nio.file.Path;
+import java.util.Optional;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
+import net.fabricmc.loader.impl.FabricLoaderImpl;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.phys.AABB;
+
+public final class Probe {
+    static void check(boolean ok, String label) {
+        if (!ok) throw new AssertionError(label);
+    }
+
+    public static void run() throws Exception {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var loader = FabricLoaderImpl.INSTANCE;
+        loader.prepareModInit(Path.of("."), null);
+        loader.invokeEntrypoints("main", ModInitializer.class, ModInitializer::onInitialize);
+        BuiltInRegistries.bootStrap();
+        Class.forName("net.fabricmc.fabric.impl.registry.sync.trackers.vanilla.BlockInitTracker")
+            .getMethod("postFreeze").invoke(null);
+        Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
+        dev.creeperdiversity.client.AssetTest.run();
+        check(CreeperDiversity.ROCKS.size() == 10, "registry");
+        check(MimicBlock.triggers(GameType.SURVIVAL, 1024) && MimicBlock.triggers(GameType.CREATIVE, 0)
+            && !MimicBlock.triggers(GameType.SURVIVAL, 1024.01)
+            && !MimicBlock.triggers(GameType.ADVENTURE, 0)
+            && !MimicBlock.triggers(GameType.SPECTATOR, 0), "range and modes");
+        System.out.println("PASS registry, renderer mixin, modes and radius");
+        var access = LevelStorageSource.createDefault(Path.of("worlds")).createAccess("probe");
+        var server = GameTestServer.create(Thread.currentThread(), access,
+            ServerPacksSource.createPackRepository(access), Optional.empty(), false, 1);
+        var init = GameTestServer.class.getDeclaredMethod("initServer");
+        init.setAccessible(true);
+        init.invoke(server);
+        exercise(server.overworld());
+        proximity(server.overworld());
+        generation(server.overworld());
+        System.out.println("PASS CreeperDiversity");
+    }
+
+    private static void proximity(ServerLevel level) {
+        var server = level.getServer();
+        server.getWorldData().setDifficulty(Difficulty.NORMAL);
+        var rules = level.getGameRules();
+        rules.set(GameRules.SPAWN_MOBS, true, server);
+        rules.set(GameRules.SPAWN_MONSTERS, true, server);
+        class Visitor extends net.minecraft.server.level.ServerPlayer {
+            GameType mode;
+            Visitor() {
+                super(level.getServer(), level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Probe"),
+                    net.minecraft.server.level.ClientInformation.createDefault());
+            }
+            @Override public GameType gameMode() { return mode == null ? GameType.SURVIVAL : mode; }
+        }
+        var visitor = new Visitor();
+        var top = new BlockPos(8, 128, 8);
+        var block = CreeperDiversity.ROCKS.get(Blocks.STONE);
+        var state = block.defaultBlockState();
+        level.setBlockAndUpdate(top.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(top, state);
+        Runnable tick = () -> block.tick(state, level, top, level.getRandom());
+        tick.run();
+        check(level.getBlockState(top) == state, "no player");
+        level.players().add(visitor);
+        try {
+            visitor.setPos(40.51, 128.5, 8.5);
+            tick.run();
+            check(level.getBlockState(top) == state, "outside 32");
+            visitor.setPos(40.5, 128.5, 8.5);
+            visitor.mode = GameType.SPECTATOR;
+            tick.run();
+            check(level.getBlockState(top) == state, "spectator");
+            visitor.mode = GameType.ADVENTURE;
+            tick.run();
+            check(level.getBlockState(top) == state, "adventure");
+            visitor.mode = GameType.SURVIVAL;
+            server.getWorldData().setDifficulty(Difficulty.PEACEFUL);
+            tick.run();
+            check(level.getBlockState(top) == state, "peaceful");
+            server.getWorldData().setDifficulty(Difficulty.NORMAL);
+            rules.set(GameRules.SPAWN_MONSTERS, false, server);
+            tick.run();
+            check(level.getBlockState(top) == state, "monsters disabled");
+            rules.set(GameRules.SPAWN_MONSTERS, true, server);
+            for (var mode : new GameType[]{GameType.SURVIVAL, GameType.CREATIVE}) {
+                visitor.mode = mode;
+                level.setBlockAndUpdate(top.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(top, state);
+                tick.run();
+                check(level.getBlockState(top).isAir(), mode + " 32-block boundary");
+            }
+        } finally {
+            level.players().remove(visitor);
+        }
+        System.out.println("PASS proximity, game modes, difficulty and monster rule");
+    }
+
+    private static void generation(ServerLevel level) {
+        var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
+        var dark = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.DEEP_DARK);
+        int placed = 0;
+        for (int i = 0; i < 96; i++) {
+            var pos = new net.minecraft.world.level.ChunkPos(100 + i, 100);
+            var chunk = new net.minecraft.world.level.chunk.LevelChunk(level, pos);
+            for (int x = 4; x < 12; x += 2) {
+                for (int z = 4; z < 12; z++) {
+                    var top = new BlockPos(pos.getBlockX(x), 128, pos.getBlockZ(z));
+                    chunk.setBlockState(top, Blocks.STONE.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+                    chunk.setBlockState(top.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+                }
+            }
+            chunk.fillBiomesFromNoise((x,y,z) -> dark);
+            RockGeneration.generate(level, chunk, true);
+            check(count(chunk) == 0, "no generation in deep dark");
+            chunk.fillBiomesFromNoise((x,y,z) -> plains);
+            RockGeneration.generate(level, chunk, false);
+            check(count(chunk) == 0, "old chunk protected");
+            RockGeneration.generate(level, chunk, true);
+            int n = count(chunk);
+            check(n <= 1, "per-chunk limit");
+            placed += n;
+        }
+        check(placed > 0 && placed < 32, "rare generation");
+        System.out.println("PASS simulated walls: plains " + placed + "/96, deep dark 0/96, existing 0/96");
+    }
+
+    static int count(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        int n = 0;
+        for (var p : BlockPos.betweenClosed(chunk.getPos().getMinBlockX(), 128, chunk.getPos().getMinBlockZ(),
+                chunk.getPos().getMinBlockX() + 15, 128, chunk.getPos().getMinBlockZ() + 15)) {
+            var state = chunk.getBlockState(p);
+            if (state.getBlock() instanceof MimicBlock block) {
+                check(MimicBlock.open(chunk, p, state.getValue(MimicBlock.FACING)), "open direction");
+                check(chunk.getBlockTicks().hasScheduledTick(p, block), "generated tick");
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static void exercise(ServerLevel level) {
+        var top = new BlockPos(8, 128, 8);
+        var base = top.below();
+        var front = top.relative(Direction.NORTH);
+        var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+        var silk = pick.copy();
+        silk.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+            .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+        level.setChunkForced(0, 0, true);
+        level.getChunkAt(top);
+        long deadline = System.nanoTime() + 15_000_000_000L;
+        while (!level.isPositionEntityTicking(top) && System.nanoTime() < deadline) {
+            if (!level.getChunkSource().pollTask()) Thread.yield();
+        }
+        check(level.isPositionEntityTicking(top), "test chunk is ticking");
+        for (var mimic : CreeperDiversity.ROCKS.values()) {
+            var state = mimic.defaultBlockState();
+            check(state.is(BlockTags.MINEABLE_WITH_PICKAXE), "pickaxe " + mimic.skin);
+            check(mimic.asItem() != Items.AIR, "block item " + mimic.skin);
+            var loot = Block.getDrops(state, level, top, null, null, pick);
+            var silkLoot = Block.getDrops(state, level, top, null, null, silk);
+            check(silkLoot.size() == 1 && silkLoot.getFirst().getItem() == mimic.rock.asItem(), "silk touch");
+            var vanilla = Block.getDrops(mimic.rock.defaultBlockState(), level, top, null, null, pick);
+            check(loot.size() == 1 && loot.getFirst().getCount() == 1 &&
+                loot.getFirst().getItem() == vanilla.getFirst().getItem(), "loot " + mimic.skin);
+            level.setBlockAndUpdate(top, state);
+            check(level.getBlockTicks().hasScheduledTick(top, mimic), "scheduled tick");
+            level.setBlockAndUpdate(base, Blocks.DIRT.defaultBlockState());
+            check(!mimic.awaken(state, level, top), "mismatched base");
+            level.setBlockAndUpdate(base, mimic.rock.defaultBlockState());
+            level.setBlockAndUpdate(front.below(), Blocks.GLASS.defaultBlockState());
+            check(!mimic.awaken(state, level, top), "blocked lower side");
+            level.setBlockAndUpdate(front.below(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(front, Blocks.WATER.defaultBlockState());
+            check(!mimic.awaken(state, level, top), "submerged face");
+            level.setBlockAndUpdate(front, Blocks.AIR.defaultBlockState());
+            check(mimic.awaken(state, level, top), "awaken " + mimic.skin);
+            check(level.getBlockState(top).isAir() && level.getBlockState(base).isAir(), "consumption");
+            check(!mimic.awaken(state, level, top), "stale tick");
+            var entities = level.getEntities(EntityTypes.CREEPER, new AABB(base).inflate(2), e -> e.isAlive());
+            check(entities.size() == 1, "expected one creeper, got " + entities.size());
+            var entity = entities.getFirst();
+            check(mimic.skin.equals(((AttachmentTarget) entity).getAttached(CreeperDiversity.SKIN)), "skin");
+            var reporter = net.minecraft.util.ProblemReporter.DISCARDING;
+            var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
+            entity.saveWithoutId(saved);
+            var copy = EntityTypes.CREEPER.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+            copy.load(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), saved.buildResult()));
+            check(mimic.skin.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.SKIN)), "saved skin");
+            entity.discard();
+            System.out.println("PASS " + mimic.skin + " -> " + loot);
+        }
+    }
+}
