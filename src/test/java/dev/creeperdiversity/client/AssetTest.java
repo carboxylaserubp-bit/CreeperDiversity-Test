@@ -27,6 +27,7 @@ public final class AssetTest {
         new RockSkins().onInitializeClient();
         BlockColors.createDefault();
         model("mimic");
+        model("grass_block_creeper_snow");
         var icons = new java.util.HashSet<Integer>();
         for (var block : CreeperDiversity.MIMICS.values()) {
             model(block.variant.id + "_creeper");
@@ -100,12 +101,18 @@ public final class AssetTest {
             net.minecraft.client.model.monster.creeper.CreeperModel.createBodyLayer(
                 net.minecraft.client.model.geom.builders.CubeDeformation.NONE).bakeRoot());
         var state = new net.minecraft.client.renderer.entity.state.CreeperRenderState();
-        for (var id : new String[]{"grass_block", "oak_log", "stone", "poplar_log", ""}) {
-            ((net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState)state).setData(RockSkins.ROCK, id);
+        var data = (net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState) state;
+        for (var style : new String[]{"grass_block", "snow", "oak_log", "stone", "poplar_log", "snow", "", "grass_block"}) {
+            boolean snow = style.equals("snow");
+            var id = snow ? "grass_block" : style;
+            data.setData(RockSkins.ROCK, id);
+            data.setData(RockSkins.CROWN, snow ? "snow" : "");
             model.setupAnim(state);
             if (model.root().getChild("head").getChild("cd_leaves").visible != id.endsWith("_log"))
                 throw new AssertionError("leaf visibility");
-            if (model.root().getChild("head").getChild("cd_grass_0").visible != id.equals("grass_block"))
+            if (model.root().getChild("head").getChild("cd_snow").visible != snow)
+                throw new AssertionError("snow visibility");
+            if (model.root().getChild("head").getChild("cd_grass_0").visible != style.equals("grass_block"))
                 throw new AssertionError("grass visibility");
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));

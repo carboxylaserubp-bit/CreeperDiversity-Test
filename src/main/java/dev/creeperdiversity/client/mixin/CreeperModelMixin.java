@@ -1,5 +1,6 @@
 package dev.creeperdiversity.client.mixin;
 
+import dev.creeperdiversity.GrassCrown;
 import dev.creeperdiversity.Variant;
 import dev.creeperdiversity.client.RockSkins;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
@@ -26,9 +27,15 @@ abstract class CreeperModelMixin {
                     CubeListBuilder.create().texOffs(32, 0).addBox(-8, -16, 0, 16, 16, 0),
                     PartPose.offsetAndRotation(0, -7.95f, 0, 0, i == 0 ? .7854f : -.7854f, 0).scaled(.58f));
             }
-            head.addOrReplaceChild("cd_leaves",
-                CubeListBuilder.create().texOffs(32, 0).addBox(-4, -4, -4, 8, 4, 8),
-                PartPose.offset(0, -7.95f, 0));
+            // A small stepped sprig on one temple. Keep both eyes clear.
+            head.addOrReplaceChild("cd_leaves", CubeListBuilder.create()
+                .texOffs(32, 0).addBox(-2, -1.75f, -1.5f, 3, 2, 3)
+                .texOffs(44, 0).addBox(.75f, -2.6f, -.6f, 2, 3, 2)
+                .texOffs(32, 6).addBox(-2.8f, -.8f, -1.9f, 2, 1, 2),
+                PartPose.offsetAndRotation(1.45f, -8, -2.5f, 0, -.2f, -.12f));
+            head.addOrReplaceChild("cd_snow",
+                CubeListBuilder.create().texOffs(32, 0).addBox(-4, -1, -4, 8, 1, 8),
+                PartPose.offset(0, -8, 0));
             return mesh;
         }));
     }
@@ -37,7 +44,10 @@ abstract class CreeperModelMixin {
     private void visible(CreeperRenderState state, CallbackInfo ci) {
         if (!head.hasChild("cd_grass_0")) return;
         String skin = ((FabricRenderState) state).getData(RockSkins.ROCK);
-        boolean show = Variant.GRASS.id.equals(skin);
+        boolean grass = Variant.GRASS.id.equals(skin);
+        boolean snowy = grass && GrassCrown.SNOW.id.equals(((FabricRenderState) state).getData(RockSkins.CROWN));
+        head.getChild("cd_snow").visible = snowy;
+        boolean show = grass && !snowy;
         head.getChild("cd_leaves").visible = skin != null && skin.endsWith("_log");
         head.getChild("cd_grass_0").visible = show;
         head.getChild("cd_grass_1").visible = show;

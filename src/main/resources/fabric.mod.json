@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "name": "CreeperDiversity",
-  "description": "Vanilla creeper ambushes in cave walls grassy hillsides and trees.",
+  "description": "Vanilla creeper ambushes in cave walls, grassy and snowy hillsides, and trees.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.creeperdiversity.CreeperDiversity"],

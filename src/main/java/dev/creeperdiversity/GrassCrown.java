@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 
 /**
- * Small vanilla plants carried on top of a grass creeper's head. The crown is
+ * Plants or snow carried on top of a grass creeper's head. The crown is
  * chosen once, where the ambush wakes, and then stored on the entity so the
  * silhouette stays stable while it follows the player.
  */
@@ -28,7 +28,8 @@ public enum GrassCrown {
     SHORT_DRY_GRASS("short_dry_grass", false, 1),
     WILDFLOWERS("wildflowers", false, 1),
     PINK_PETALS("pink_petals", false, 1),
-    OPEN_EYEBLOSSOM("open_eyeblossom", false, 1);
+    OPEN_EYEBLOSSOM("open_eyeblossom", false, 1),
+    SNOW("snow", false, 1);
 
     private static final java.util.Map<String, GrassCrown> BY_ID = java.util.Arrays.stream(values())
         .collect(java.util.stream.Collectors.toUnmodifiableMap(plant -> plant.id, plant -> plant));

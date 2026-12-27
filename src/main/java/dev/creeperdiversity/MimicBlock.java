@@ -50,6 +50,10 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         return world.getBlockState(front).isAir() && world.getBlockState(front.below()).isAir();
     }
 
+    boolean hasExit(BlockGetter world, BlockPos top, Direction side) {
+        return open(world, top, side);
+    }
+
     // Grass camouflage is inert. In particular it cannot propagate via random ticks.
     @Override
     protected boolean isRandomlyTicking(BlockState state) { return false; }
@@ -88,7 +92,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         BlockPos base = top.below();
         BlockState lower = level.getBlockState(base);
         if (level.getBlockState(top) != state || !matchesBase(state, lower) ||
-                !level.isLoaded(top.relative(side)) || !open(level, top, side)) return false;
+                !level.isLoaded(top.relative(side)) || !hasExit(level, top, side)) return false;
         var creeper = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         if (creeper == null) return false;
         creeper.snapTo(base.getX() + .5, base.getY(), base.getZ() + .5, side.toYRot(), 0);
@@ -96,7 +100,8 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         creeper.setYBodyRot(side.toYRot());
         ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, variant.id);
         if (variant == Variant.GRASS) {
-            var crown = GrassCrown.pick(level, top, level.getRandom());
+            var crown = level.getBlockState(top.above()).is(Blocks.SNOW)
+                ? GrassCrown.SNOW : GrassCrown.pick(level, top, level.getRandom());
             ((AttachmentTarget) creeper).setAttached(CreeperDiversity.CROWN, crown.id);
             ((AttachmentTarget) creeper).setAttached(CreeperDiversity.GRASS_COLOR, GrassCrown.grassColor(level, top));
         } else if (variant == Variant.POPLAR) {
@@ -107,7 +112,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         // after third-party spawn callbacks, before changing the world.
         if (!level.addFreshEntity(creeper)) return false;
         if (creeper.isRemoved() || level.getBlockState(top) != state || level.getBlockState(base) != lower
-                || !open(level, top, side)) {
+                || !hasExit(level, top, side)) {
             creeper.discard();
             return false;
         }

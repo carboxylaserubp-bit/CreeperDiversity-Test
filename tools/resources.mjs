@@ -103,8 +103,17 @@ for (const [rock, zh] of Object.entries(rocks)) {
         {from: [0,0,0], to: [16,16,16], faces: overlay}, ...mask
       ]
     });
+    asset("models/block/" + id + "_snow", {
+      parent: ns + ":block/mimic",
+      textures: {side: side + "_snow", up: side + "_top", down: "minecraft:block/dirt"}
+    });
+    const variants = {};
+    for (const [i, face] of sides.entries()) for (const snowy of [false, true]) {
+      variants["facing=" + face + ",snowy=" + snowy] = {model: model + (snowy ? "_snow" : ""), y:i*90};
+    }
+    asset("blockstates/" + id, {variants});
   } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
-  if (!log) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
+  if (!log && !grass) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
   asset("items/" + id, {model: {type: "minecraft:model", model, tints: grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
   const key = "block." + ns + "." + id;

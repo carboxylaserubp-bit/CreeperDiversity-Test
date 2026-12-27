@@ -74,6 +74,7 @@ public final class RockSkins implements ClientModInitializer {
     }
 
     private static String key(GrassCrown crown, int grassColor) {
+        if (crown == GrassCrown.SNOW) return Variant.GRASS.id + "/snow";
         int rgb = grassColor & 0xffffff;
         if (crown == GrassCrown.SHORT_GRASS && rgb == GrassCrown.DEFAULT_COLOR) return Variant.GRASS.id;
         return Variant.GRASS.id + "/" + crown.id + "/" + Integer.toHexString(rgb | 0x1000000).substring(1);
@@ -132,8 +133,12 @@ public final class RockSkins implements ClientModInitializer {
         var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
         try (var grain = TextureContents.load(resources, pattern);
              var material = TextureContents.load(resources, blockTexture("dirt"));
-             var lawn = TextureContents.load(resources, blockTexture("grass_block_top"));
+             var lawn = crown == GrassCrown.SNOW ? null : TextureContents.load(resources, blockTexture("grass_block_top"));
              var tuft = TextureContents.load(resources, blockTexture(crown.id))) {
+            if (crown == GrassCrown.SNOW) {
+                return new TextureContents(compose(material.image(), grain.image(), tuft.image(), tuft.image(),
+                    0xffffff, 0xffffff, 1), null);
+            }
             return new TextureContents(compose(material.image(), grain.image(), lawn.image(), tuft.image(),
                 grassColor, crown.color(grassColor), crown.gain), null);
         }
@@ -227,7 +232,7 @@ public final class RockSkins implements ClientModInitializer {
         var skin = new NativeImage(64 * scale, 32 * scale, false);
         for (int y = 0; y < skin.getHeight(); y++) for (int x = 0; x < skin.getWidth(); x++) {
             int u = x / scale, v = y / scale;
-            // The grass planes and leaf crown share spare head UVs.
+            // The grass planes, snow cap and leaves share unused head UVs.
             if (tuft != null && v < 16 && u >= 32) {
                 int blade = sample(tuft, x % tile, y, tile, tile);
                 skin.setPixel(x, y, tint(blade, tuftTint, tuftGain));

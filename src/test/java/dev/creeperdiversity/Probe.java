@@ -59,6 +59,7 @@ public final class Probe {
         survey(server.overworld());
         saplings(server.overworld());
         exercise(server.overworld());
+        snow(server.overworld());
         proximity(server.overworld());
         generation(server.overworld());
         System.out.println("PASS CreeperDiversity");
@@ -83,7 +84,7 @@ public final class Probe {
             seen.add(GrassCrown.pick("flower_forest", net.minecraft.util.RandomSource.create(seed)));
         check(seen.size() >= 8 && seen.contains(GrassCrown.RED_TULIP) && seen.contains(GrassCrown.LILY_OF_THE_VALLEY),
             "flower forest variety");
-        System.out.println("PASS grass crowns: " + GrassCrown.values().length + " plants, biome pools, legacy fallback");
+        System.out.println("PASS grass crowns: " + GrassCrown.values().length + " styles, biome pools, legacy fallback");
     }
 
     private static void eggs(ServerLevel level) {
@@ -147,6 +148,48 @@ public final class Probe {
         check(found[0] > 0 && found[1] > 0 && found[2] == found[0], "walkable natural caves");
         System.out.println("SURVEY seed " + level.getSeed() + " 144 chunks, total " + found[0]
             + ", covered " + found[1] + ", walkable " + found[2] + ", grass " + found[3] + ", trees " + found[4] + ", refs " + refs + ", starts " + starts);
+    }
+
+    private static void snow(ServerLevel level) {
+        var grass = CreeperDiversity.MIMICS.get(Blocks.GRASS_BLOCK);
+        var snowy = net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY;
+        var layers = net.minecraft.world.level.block.SnowLayerBlock.LAYERS;
+        var top = new BlockPos(6, 141, 6);
+        var feet = top.below().north();
+        var thin = Blocks.SNOW.defaultBlockState();
+        var turf = grass.defaultBlockState();
+        check(!turf.getValue(snowy), "old turf defaults to bare");
+        level.setBlockAndUpdate(top.below(), Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(top, turf);
+        level.setBlockAndUpdate(top.above(), thin);
+        check(level.getBlockState(top).getValue(snowy), "fresh snowfall");
+        level.setBlockAndUpdate(top.above(), Blocks.AIR.defaultBlockState());
+        check(level.getBlockState(top) == turf, "shovel or thaw");
+        level.setBlockAndUpdate(top.above(), thin.setValue(layers, 3));
+        var covered = level.getBlockState(top);
+        level.setBlockAndUpdate(feet.below(), Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(feet, thin.setValue(layers, 2));
+        check(!grass.awaken(covered, level, top), "thick snow blocks exit");
+        level.setBlockAndUpdate(feet, Blocks.POWDER_SNOW.defaultBlockState());
+        check(!grass.awaken(covered, level, top), "powder snow blocks exit");
+        level.setBlockAndUpdate(feet, thin);
+        check(!grass.awaken(turf, level, top), "stale bare turf tick");
+        check(grass.awaken(covered, level, top), "thin snow at exit");
+        check(level.getBlockState(top.above()).isAir() && level.getBlockState(feet) == thin,
+            "only unsupported snow removed");
+        var mobs = level.getEntities(EntityTypes.CREEPER, new AABB(top).inflate(2), e -> e.isAlive());
+        check(mobs.size() == 1, "one snowy creeper");
+        var mob = mobs.getFirst();
+        var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+            net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+        mob.saveWithoutId(saved);
+        var copy = EntityTypes.CREEPER.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+        copy.load(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved.buildResult()));
+        check(GrassCrown.SNOW.id.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.CROWN)),
+            "persistent snow cap");
+        mob.discard();
+        System.out.println("PASS snow placement, thaw, exit collision, ambush and saved cap");
     }
 
     private static void proximity(ServerLevel level) {
@@ -313,7 +356,7 @@ public final class Probe {
         var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
         var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
         var dark = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.DEEP_DARK);
-        int placed = 0, grass = 0;
+        int placed = 0, grass = 0, snowyHills = 0;
         for (int i = 0; i < 96; i++) {
             var pos = new net.minecraft.world.level.ChunkPos(100 + i, 100);
             var chunk = new net.minecraft.world.level.chunk.LevelChunk(level, pos);
@@ -331,7 +374,10 @@ public final class Probe {
             }
             var hill = new BlockPos(pos.getBlockX(8), 137, pos.getBlockZ(8));
             chunk.setBlockState(hill, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
-            if (i % 2 == 0) chunk.setBlockState(hill.above(), Blocks.SHORT_GRASS.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+            boolean snow = i % 3 == 0;
+            if (snow || i % 3 == 1) chunk.setBlockState(hill.above(),
+                (snow ? Blocks.SNOW : Blocks.SHORT_GRASS).defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+            if (snow) chunk.setBlockState(hill.below().north(), Blocks.SNOW.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
             chunk.setBlockState(hill.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
             chunk.setBlockState(hill.below(2), Blocks.DIRT.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
             chunk.setBlockState(hill.below(2).north(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
@@ -348,10 +394,17 @@ public final class Probe {
             if (chunk.getBlockState(hill).getBlock() instanceof MimicBlock m) {
                 check(m.variant == Variant.GRASS && chunk.getBlockState(hill).getValue(MimicBlock.FACING) == Direction.NORTH
                     && chunk.getBlockTicks().hasScheduledTick(hill, m), "hillside placement");
+                check(chunk.getBlockState(hill).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY)
+                    == snow, "natural snow appearance");
+                if (snow) {
+                    check(chunk.getBlockState(hill.above()).is(Blocks.SNOW), "preserve cover");
+                    snowyHills++;
+                }
                 grass++;
             }
         }
-        System.out.println("SURVEY simulated grass hills " + grass + "/96");
+        check(snowyHills > 0 && snowyHills < grass, "both snow and ordinary grass hills");
+        System.out.println("SURVEY simulated grass hills " + grass + "/96 including " + snowyHills + " snowy");
         check(grass > 0 && grass < 36, "grass generation");
         check(placed > 0 && placed < 55, "rare generation");
         System.out.println("PASS simulated walls: plains " + placed + "/96, deep dark 0/96, existing 0/96");
