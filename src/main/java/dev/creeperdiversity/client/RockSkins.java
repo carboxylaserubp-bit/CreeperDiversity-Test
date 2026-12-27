@@ -29,6 +29,8 @@ public final class RockSkins implements ClientModInitializer {
     public static final RenderStateDataKey<String> CROWN = RenderStateDataKey.create();
     public static final RenderStateDataKey<Integer> GRASS_COLOR = RenderStateDataKey.create();
     private static final Map<String, Identifier> TEXTURES = new HashMap<>();
+    private static final int MAX_CUSTOM_TINTS = 128;
+    private static int customTints;
     private static final Set<String> CLASSIC = Set.of("stone", "granite", "andesite", "diorite");
 
     @Override
@@ -44,6 +46,16 @@ public final class RockSkins implements ClientModInitializer {
             for (var mimic : CreeperDiversity.MIMICS.values()) {
                 boolean turf = mimic.variant == Variant.GRASS;
                 Identifier source = blockTexture(turf ? "dirt" : mimic.variant.id);
+                if (mimic.variant.isLog()) {
+                    registerLog(client.getTextureManager(), source, mimic.variant.id, mimic.variant.leaves());
+                    if (mimic.variant == Variant.POPLAR) {
+                        for (var color : new String[]{"yellow", "orange"}) {
+                            String leaf = color + "_poplar_leaves";
+                            registerLog(client.getTextureManager(), source, mimic.variant.id + "/" + leaf, leaf);
+                        }
+                    }
+                    continue;
+                }
                 if (!turf) {
                     Identifier id = CreeperDiversity.id("textures/entity/" + mimic.variant.id + ".png");
                     register(client.getTextureManager(), mimic.variant, source, id, null, GrassCrown.DEFAULT_COLOR, classic);
@@ -64,7 +76,35 @@ public final class RockSkins implements ClientModInitializer {
     private static String key(GrassCrown crown, int grassColor) {
         int rgb = grassColor & 0xffffff;
         if (crown == GrassCrown.SHORT_GRASS && rgb == GrassCrown.DEFAULT_COLOR) return Variant.GRASS.id;
-        return Variant.GRASS.id + "/" + crown.id + "/" + String.format("%06x", rgb);
+        return Variant.GRASS.id + "/" + crown.id + "/" + Integer.toHexString(rgb | 0x1000000).substring(1);
+    }
+
+    static int leafTint(String leaf) {
+        return switch (leaf) {
+            case "spruce_leaves" -> 0x619961;
+            case "birch_leaves" -> 0x80a755;
+            case "mangrove_leaves" -> 0x92bf49;
+            case "cherry_leaves", "pale_oak_leaves", "red_poplar_leaves",
+                 "orange_poplar_leaves", "yellow_poplar_leaves" -> 0xffffff;
+            default -> 0x77ab2f;
+        };
+    }
+
+    private static void registerLog(TextureManager manager, Identifier bark, String key, String leaf) {
+        var id = CreeperDiversity.id("textures/entity/" + key + ".png");
+        manager.registerAndLoad(id, new ReloadableTexture(bark) {
+            @Override
+            public TextureContents loadContents(ResourceManager resources) throws IOException {
+                var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
+                try (var grain = TextureContents.load(resources, pattern);
+                     var material = TextureContents.load(resources, bark);
+                     var crown = TextureContents.load(resources, blockTexture(leaf))) {
+                    return new TextureContents(compose(material.image(), grain.image(), null, crown.image(),
+                        0xffffff, leafTint(leaf), 1), null);
+                }
+            }
+        });
+        TEXTURES.put(key, id);
     }
 
     private static void register(TextureManager manager, Variant variant, Identifier source, Identifier id,
@@ -108,12 +148,18 @@ public final class RockSkins implements ClientModInitializer {
     }
 
     public static Identifier texture(String rock, String crown, int grassColor) {
+        if (Variant.POPLAR.id.equals(rock)
+                && ("orange_poplar_leaves".equals(crown) || "yellow_poplar_leaves".equals(crown)))
+            return TEXTURES.get(rock + "/" + crown);
         if (!Variant.GRASS.id.equals(rock)) return TEXTURES.get(rock);
         var plant = GrassCrown.byId(crown);
         int rgb = grassColor & 0xffffff;
         String key = key(plant, rgb);
         var existing = TEXTURES.get(key);
         if (existing != null) return existing;
+        // TextureManager also retains each dynamic texture across resource reloads.
+        if (customTints >= MAX_CUSTOM_TINTS) return TEXTURES.get(key(plant, GrassCrown.DEFAULT_COLOR));
+        customTints++;
         Identifier id = CreeperDiversity.id("textures/entity/" + key + ".png");
         TEXTURES.put(key, id);
         // Grass colour is continuous (and swamp adds local noise), so coloured
@@ -181,7 +227,7 @@ public final class RockSkins implements ClientModInitializer {
         var skin = new NativeImage(64 * scale, 32 * scale, false);
         for (int y = 0; y < skin.getHeight(); y++) for (int x = 0; x < skin.getWidth(); x++) {
             int u = x / scale, v = y / scale;
-            // Two sides of the decorative crossed planes use spare head UVs.
+            // The grass planes and leaf crown share spare head UVs.
             if (tuft != null && v < 16 && u >= 32) {
                 int blade = sample(tuft, x % tile, y, tile, tile);
                 skin.setPixel(x, y, tint(blade, tuftTint, tuftGain));

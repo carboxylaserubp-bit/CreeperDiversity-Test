@@ -13,7 +13,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class RockGeneration {
     // Rock ambushes are the common encounter. Keep them uncommon enough that a
     // cave trip does not turn into a chain of unavoidable explosions; grass
-    // keeps its own, rarer surface roll in GrassGeneration.
+    // keeps its own surface roll in GrassGeneration.
     static final int CHANCE_DENOMINATOR = 8;
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private record Site(BlockPos top, BlockState state) {}
@@ -52,7 +52,7 @@ final class RockGeneration {
                     var side = SIDES[(offset + k) % 4];
                     var base = feet.relative(side.getOpposite());
                     var mimic = CreeperDiversity.MIMICS.get(chunk.getBlockState(base).getBlock());
-                    if (mimic == null || mimic.variant == Variant.GRASS ||
+                    if (mimic == null || mimic.variant.isLog() || mimic.variant == Variant.GRASS ||
                             chunk.getBlockState(base.above()).getBlock() != mimic.variant.material) continue;
                     if (!chunk.getBlockState(base.below()).isFaceSturdy(chunk, base.below(), Direction.UP)) continue;
                     // Eliminate sealed pockets and one-block-deep recesses.

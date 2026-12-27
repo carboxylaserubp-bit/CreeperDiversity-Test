@@ -30,6 +30,13 @@ public final class AssetTest {
         var icons = new java.util.HashSet<Integer>();
         for (var block : CreeperDiversity.MIMICS.values()) {
             model(block.variant.id + "_creeper");
+            if (block.variant.isLog()) {
+                model(block.variant.id + "_creeper_x");
+                model(block.variant.id + "_creeper_z");
+                try (var end = image("block/" + block.variant.id + "_top")) {
+                    if (end.getWidth() != 16) throw new AssertionError(block.variant.id);
+                }
+            }
             String egg = "/assets/creeperdiversity/textures/item/" + block.variant.id + "_creeper_spawn_egg.png";
             try (var input = AssetTest.class.getResourceAsStream(egg);
                  var image = NativeImage.read(input)) {
@@ -40,7 +47,8 @@ public final class AssetTest {
             try (var source = image("block/" + (grass ? "dirt" : block.variant.id));
                  var pattern = image("entity/creeper/creeper");
                  var lawn = grass ? image("block/grass_block_top") : null;
-                 var tuft = grass ? image("block/short_grass") : null;
+                 var tuft = grass ? image("block/short_grass") :
+                     block.variant.isLog() ? image("block/" + block.variant.leaves()) : null;
                  var skin = RockSkins.compose(source, pattern, lawn, tuft)) {
                 if (skin.getWidth() != 64 || skin.getHeight() != 32 ||
                     (skin.getPixel(10, 11) & 0xffffff) >= 0x202020) throw new AssertionError(block.variant.id);
@@ -92,14 +100,16 @@ public final class AssetTest {
             net.minecraft.client.model.monster.creeper.CreeperModel.createBodyLayer(
                 net.minecraft.client.model.geom.builders.CubeDeformation.NONE).bakeRoot());
         var state = new net.minecraft.client.renderer.entity.state.CreeperRenderState();
-        for (var id : new String[]{"grass_block", "stone", ""}) {
+        for (var id : new String[]{"grass_block", "oak_log", "stone", "poplar_log", ""}) {
             ((net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState)state).setData(RockSkins.ROCK, id);
             model.setupAnim(state);
+            if (model.root().getChild("head").getChild("cd_leaves").visible != id.endsWith("_log"))
+                throw new AssertionError("leaf visibility");
             if (model.root().getChild("head").getChild("cd_grass_0").visible != id.equals("grass_block"))
                 throw new AssertionError("grass visibility");
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 11 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 21 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

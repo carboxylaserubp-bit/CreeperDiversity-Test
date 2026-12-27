@@ -26,6 +26,9 @@ abstract class CreeperModelMixin {
                     CubeListBuilder.create().texOffs(32, 0).addBox(-8, -16, 0, 16, 16, 0),
                     PartPose.offsetAndRotation(0, -7.95f, 0, 0, i == 0 ? .7854f : -.7854f, 0).scaled(.58f));
             }
+            head.addOrReplaceChild("cd_leaves",
+                CubeListBuilder.create().texOffs(32, 0).addBox(-4, -4, -4, 8, 4, 8),
+                PartPose.offset(0, -7.95f, 0));
             return mesh;
         }));
     }
@@ -33,7 +36,9 @@ abstract class CreeperModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/CreeperRenderState;)V", at = @At("TAIL"))
     private void visible(CreeperRenderState state, CallbackInfo ci) {
         if (!head.hasChild("cd_grass_0")) return;
-        boolean show = Variant.GRASS.id.equals(((FabricRenderState) state).getData(RockSkins.ROCK));
+        String skin = ((FabricRenderState) state).getData(RockSkins.ROCK);
+        boolean show = Variant.GRASS.id.equals(skin);
+        head.getChild("cd_leaves").visible = skin != null && skin.endsWith("_log");
         head.getChild("cd_grass_0").visible = show;
         head.getChild("cd_grass_1").visible = show;
     }

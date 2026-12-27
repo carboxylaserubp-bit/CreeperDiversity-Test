@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-public final class MimicBlock extends HorizontalDirectionalBlock {
+public class MimicBlock extends HorizontalDirectionalBlock {
     static final int INTERVAL = 5;
     public final Variant variant;
 
@@ -79,11 +79,15 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         level.scheduleTick(top, this, INTERVAL);
     }
 
+    boolean matchesBase(BlockState state, BlockState lower) {
+        return lower.is(variant.base);
+    }
+
     boolean awaken(BlockState state, ServerLevel level, BlockPos top) {
         Direction side = state.getValue(FACING);
         BlockPos base = top.below();
         BlockState lower = level.getBlockState(base);
-        if (level.getBlockState(top) != state || lower.getBlock() != variant.base ||
+        if (level.getBlockState(top) != state || !matchesBase(state, lower) ||
                 !level.isLoaded(top.relative(side)) || !open(level, top, side)) return false;
         var creeper = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         if (creeper == null) return false;
@@ -92,9 +96,11 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         creeper.setYBodyRot(side.toYRot());
         ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, variant.id);
         if (variant == Variant.GRASS) {
-            var crown = GrassCrown.pick(level, base, level.getRandom());
+            var crown = GrassCrown.pick(level, top, level.getRandom());
             ((AttachmentTarget) creeper).setAttached(CreeperDiversity.CROWN, crown.id);
-            ((AttachmentTarget) creeper).setAttached(CreeperDiversity.GRASS_COLOR, GrassCrown.grassColor(level, base));
+            ((AttachmentTarget) creeper).setAttached(CreeperDiversity.GRASS_COLOR, GrassCrown.grassColor(level, top));
+        } else if (variant == Variant.POPLAR) {
+            ((AttachmentTarget) creeper).setAttached(CreeperDiversity.CROWN, LogMimicBlock.poplarLeaves(level, top));
         }
 
         // Insert first. A rejected entity must never consume either block. Recheck

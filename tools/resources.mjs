@@ -7,7 +7,17 @@ const root = process.argv[2] || "build/resources";
 const rocks = {
   stone: "石头", granite: "花岗岩", andesite: "安山岩", diorite: "闪长岩",
   sandstone: "砂岩", red_sandstone: "红砂岩", calcite: "方解石", deepslate: "深板岩",
-  tuff: "凝灰岩", dripstone_block: "滴水石块", grass_block: "草方块"
+  tuff: "凝灰岩", dripstone_block: "滴水石块", grass_block: "草方块",
+  oak_log: "橡木原木",
+  spruce_log: "云杉原木",
+  birch_log: "白桦原木",
+  jungle_log: "丛林原木",
+  acacia_log: "金合欢原木",
+  dark_oak_log: "深色橡木原木",
+  mangrove_log: "红树原木",
+  cherry_log: "樱花原木",
+  pale_oak_log: "苍白橡木原木",
+  poplar_log: "杨木原木"
 };
 const ns = "creeperdiversity";
 const output = (path, obj) => {
@@ -37,7 +47,7 @@ for (const [row, pixels] of pattern.entries()) {
 const names = {zh_cn: {}, en_us: {}};
 names.zh_cn["itemGroup.creeperdiversity.variants"] = "苦力怕变种";
 names.en_us["itemGroup.creeperdiversity.variants"] = "Creeper Diversity";
-const values = [];
+const values = [], logs = [];
 const sides = ["north","east","south","west"];
 const faces = Object.fromEntries([...sides,"up","down"].map(face =>
   [face, {texture: "#" + face, cullface: face}]));
@@ -55,7 +65,32 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const up = sand || rock === "deepslate" ? side + "_top" : side;
   const down = sand ? side + "_bottom" : up;
   const grass = rock === "grass_block";
-  if (grass) {
+  const log = rock.endsWith("_log");
+  if (log) {
+    logs.push(ns + ":" + id);
+    const end = side + "_top";
+    asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up: end, down: end}});
+    // Model-local X runs across the face, Z runs into it. Rotate the bark UVs too.
+    for (const axis of ["x", "z"]) {
+      const ends = axis === "x" ? ["east", "west"] : ["north", "south"];
+      const bark = Object.fromEntries(Object.keys(faces).map(name => [name, {
+        cullface: name, texture: ends.includes(name) ? "#end" : "#side",
+        rotation: ends.includes(name) || (axis === "z" && ["up","down"].includes(name)) ? 0 : 90
+      }]));
+      const overlay = mask.map(m => ({...m, faces: {north: {...m.faces.north,
+        texture: axis === "x" ? "#side" : "#end", rotation: axis === "x" ? 90 : 0}}}));
+      asset("models/block/" + id + "_" + axis, {
+        parent: "minecraft:block/block", textures: {particle: side, side, end},
+        elements: [{from: [0,0,0], to: [16,16,16], faces: bark}, ...overlay]
+      });
+    }
+    const variants = {};
+    for (const [i, face] of sides.entries()) for (const axis of ["x","y","z"]) {
+      const local = i % 2 ? ({x:"z", y:"y", z:"x"})[axis] : axis;
+      variants["axis=" + axis + ",facing=" + face] = {model: model + (local === "y" ? "" : "_" + local), y:i*90};
+    }
+    asset("blockstates/" + id, {variants});
+  } else if (grass) {
     const overlay = Object.fromEntries(sides.map(face =>
       [face, {texture: "#overlay", cullface: face, tintindex: tints.length}]));
     asset("models/block/" + id, {
@@ -69,7 +104,7 @@ for (const [rock, zh] of Object.entries(rocks)) {
       ]
     });
   } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
-  asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
+  if (!log) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
   asset("items/" + id, {model: {type: "minecraft:model", model, tints: grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
   const key = "block." + ns + "." + id;
@@ -85,10 +120,14 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const png = join(root, "assets", ns, "textures/item", eggId + ".png");
   mkdirSync(dirname(png), {recursive: true});
   writeFileSync(png, egg(rock));
-  if (!grass) values.push(ns + ":" + id);
+  if (!grass && !log) values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});
-for (const tag of ["mineable/shovel", "supports_vegetation", "blocks_motion_no_leaves"]) {
+for (const tag of ["mineable/shovel", "supports_vegetation"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false, values: [ns + ":grass_block_creeper"]});
+}
+for (const tag of ["mineable/axe", "prevents_nearby_leaf_decay", "blocks_motion_no_leaves"]) {
+  output("data/minecraft/tags/block/" + tag, {replace: false,
+    values: tag === "blocks_motion_no_leaves" ? [...logs, ns + ":grass_block_creeper"] : logs});
 }

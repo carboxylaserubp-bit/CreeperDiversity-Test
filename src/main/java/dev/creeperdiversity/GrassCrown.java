@@ -30,6 +30,9 @@ public enum GrassCrown {
     PINK_PETALS("pink_petals", false, 1),
     OPEN_EYEBLOSSOM("open_eyeblossom", false, 1);
 
+    private static final java.util.Map<String, GrassCrown> BY_ID = java.util.Arrays.stream(values())
+        .collect(java.util.stream.Collectors.toUnmodifiableMap(plant -> plant.id, plant -> plant));
+
     public static final int DEFAULT_COLOR = 0x91bd59;
     public final String id;
     public final boolean followsGrassColor;
@@ -48,8 +51,7 @@ public enum GrassCrown {
 
     /** Missing/unknown values come from older saves and default to the original tuft. */
     public static GrassCrown byId(String id) {
-        for (var crown : values()) if (crown.id.equals(id)) return crown;
-        return SHORT_GRASS;
+        return id == null ? SHORT_GRASS : BY_ID.getOrDefault(id, SHORT_GRASS);
     }
 
     public static GrassCrown pick(ServerLevel level, BlockPos pos, RandomSource random) {
@@ -58,7 +60,9 @@ public enum GrassCrown {
     }
 
     public static int grassColor(ServerLevel level, BlockPos pos) {
-        return level.getBiome(pos).value().getGrassColor(pos.getX() + .5, pos.getZ() + .5) & 0xffffff;
+        int color = level.getBiome(pos).value().getGrassColor(pos.getX() + .5, pos.getZ() + .5) & 0xffffff;
+        // A headless server can have an uninitialized client colormap.
+        return color == 0 || color == 0xff00ff ? DEFAULT_COLOR : color;
     }
 
     static GrassCrown pick(String biome, RandomSource random) {

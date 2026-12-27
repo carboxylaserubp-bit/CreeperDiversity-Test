@@ -56,7 +56,10 @@ public final class CreeperDiversity implements ModInitializer {
             var key = ResourceKey.create(Registries.BLOCK, id(name + "_creeper"));
             var properties = BlockBehaviour.Properties.ofFullCopy(rock)
                 .overrideLootTable(rock.getLootTable()).setId(key);
-            var block = Registry.register(BuiltInRegistries.BLOCK, key, new MimicBlock(properties, variant));
+            var block = Registry.register(BuiltInRegistries.BLOCK, key, variant.isLog()
+                ? new LogMimicBlock(properties, variant) : new MimicBlock(properties, variant));
+            if (variant.isLog()) net.fabricmc.fabric.api.registry.FlammableBlockRegistry
+                .getDefaultInstance().add(block, 5, 5);
             MIMICS.put(rock, block);
             var itemKey = ResourceKey.create(Registries.ITEM, id(name + "_creeper"));
             Registry.register(BuiltInRegistries.ITEM, itemKey,

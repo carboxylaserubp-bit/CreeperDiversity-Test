@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "name": "CreeperDiversity",
-  "description": "Vanilla creeper ambushes in cave walls and grassy hillsides.",
+  "description": "Vanilla creeper ambushes in cave walls grassy hillsides and trees.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.creeperdiversity.CreeperDiversity"],
     "client": ["dev.creeperdiversity.client.RockSkins"]
   },
-  "mixins": [{"config": "creeperdiversity.client.mixins.json", "environment": "client"}],
+  "mixins": ["creeperdiversity.mixins.json", {"config": "creeperdiversity.client.mixins.json", "environment": "client"}],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",

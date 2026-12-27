@@ -41,7 +41,7 @@ public final class Probe {
             .getMethod("postFreeze").invoke(null);
         Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
         dev.creeperdiversity.client.AssetTest.run();
-        check(CreeperDiversity.MIMICS.size() == 11, "registry");
+        check(CreeperDiversity.MIMICS.size() == 21, "registry");
         var stone = CreeperDiversity.MIMICS.get(Blocks.STONE);
         check(stone.triggers(GameType.SURVIVAL, 36) && stone.triggers(GameType.CREATIVE, 0)
             && !stone.triggers(GameType.SURVIVAL, 36.01)
@@ -57,6 +57,7 @@ public final class Probe {
         init.invoke(server);
         eggs(server.overworld());
         survey(server.overworld());
+        saplings(server.overworld());
         exercise(server.overworld());
         proximity(server.overworld());
         generation(server.overworld());
@@ -89,7 +90,7 @@ public final class Probe {
         var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
             level.enabledFeatures(), true, level.registryAccess()));
-        check(tab.getDisplayItems().size() == 22, "creative tab");
+        check(tab.getDisplayItems().size() == 42, "creative tab");
         check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
             == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
         var pos = new BlockPos(8, 160, 8);
@@ -109,11 +110,11 @@ public final class Probe {
                 "egg default crown");
             mob.discard();
         }
-        System.out.println("PASS 22 creative entries, 11 egg spawns and vanilla lookup");
+        System.out.println("PASS 42 creative entries, 21 egg spawns and vanilla lookup");
     }
 
     private static void survey(ServerLevel level) {
-        int[] found = new int[4];
+        int[] found = new int[5];
         int refs = 0, starts = 0;
         for (int x = 12; x < 24; x++) for (int z = 12; z < 24; z++) {
             var chunk = level.getChunk(x, z);
@@ -121,6 +122,12 @@ public final class Probe {
             if (!chunk.getAllStarts().isEmpty()) starts++;
             int before = found[0], grassy = found[3];
             chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock, (pos, state) -> {
+                if (((MimicBlock) state.getBlock()).variant.isLog()) {
+                    found[4]++;
+                    check(chunk.getBlockTicks().hasScheduledTick(pos, state.getBlock()), "natural log tick");
+                    System.out.println("TREE " + pos + " " + state);
+                    return;
+                }
                 if (state.getBlock() == CreeperDiversity.MIMICS.get(Blocks.GRASS_BLOCK)) {
                     found[3]++;
                     check(chunk.getBlockState(pos.below()).is(Blocks.DIRT), "natural turf base");
@@ -136,9 +143,10 @@ public final class Probe {
             });
             check(found[0] - before <= 1 && found[3] - grassy <= 1, "one per natural chunk");
         }
+        check(found[4] > 0, "natural tree on fixed terrain");
         check(found[0] > 0 && found[1] > 0 && found[2] == found[0], "walkable natural caves");
         System.out.println("SURVEY seed " + level.getSeed() + " 144 chunks, total " + found[0]
-            + ", covered " + found[1] + ", walkable " + found[2] + ", grass " + found[3] + ", refs " + refs + ", starts " + starts);
+            + ", covered " + found[1] + ", walkable " + found[2] + ", grass " + found[3] + ", trees " + found[4] + ", refs " + refs + ", starts " + starts);
     }
 
     private static void proximity(ServerLevel level) {
@@ -166,6 +174,7 @@ public final class Probe {
         check(level.getBlockState(top) == state, "no player");
         level.players().add(visitor);
         try {
+            logs(level, visitor);
             visitor.setPos(8.5, 128.5, 2.49);
             tick.run();
             check(level.getBlockState(top) == state, "outside 6");
@@ -221,6 +230,83 @@ public final class Probe {
             level.players().remove(visitor);
         }
         System.out.println("PASS proximity, game modes, difficulty and monster rule");
+    }
+
+    private static void saplings(ServerLevel level) {
+        var sapling = (net.minecraft.world.level.block.SaplingBlock) Blocks.BIRCH_SAPLING;
+        var state = sapling.defaultBlockState().setValue(net.minecraft.world.level.block.SaplingBlock.STAGE, 1);
+        for (boolean bonemeal : new boolean[]{false, true}) {
+            var pos = new BlockPos(8, bonemeal ? 220 : 195, 8);
+            level.setBlockAndUpdate(pos.below(), Blocks.DIRT.defaultBlockState());
+            level.setBlockAndUpdate(pos, state);
+            var rng = net.minecraft.util.RandomSource.create(95);
+            if (bonemeal) {
+                sapling.performBonemeal(level, rng, pos, state,
+                    net.minecraft.world.level.block.BonemealSource.INTERACTION);
+            } else {
+                for (int i = 0; i < 100 && level.getBlockState(pos).is(sapling); i++)
+                    state.randomTick(level, pos, rng);
+            }
+            check(level.getBlockState(pos).is(Blocks.BIRCH_LOG), "birch growth, bonemeal=" + bonemeal);
+            check(!TreeGeneration.SAPLING.isBound(), "growth scope cleared");
+            if (bonemeal) check(level.getBlockState(pos.above()).is(Blocks.BIRCH_LOG), "safe bonemeal");
+        }
+        System.out.println("PASS random tick sapling growth and bonemeal");
+    }
+
+    private static void logs(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
+        var top = new BlockPos(5, 155, 5);
+        var base = top.below();
+        var axis = net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+        var oak = (LogMimicBlock) CreeperDiversity.MIMICS.get(Blocks.OAK_LOG);
+        var log = Blocks.OAK_LOG.defaultBlockState();
+        var blocks = java.util.Set.of(base, top, top.above());
+        for (var pos : blocks) level.setBlockAndUpdate(pos, log);
+        level.setBlockAndUpdate(base.below(), Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(base.below().north(), Blocks.DIRT.defaultBlockState());
+        var random = new java.util.SplittableRandom(42);
+        check(!TreeGeneration.place(level, java.util.Set.of(top, top.above()), random), "protect existing base");
+        level.setBlockAndUpdate(base, log.setValue(axis, Direction.Axis.Z));
+        check(!TreeGeneration.place(level, blocks, random), "no horizontal trunk");
+        level.setBlockAndUpdate(base, log);
+        check(!oak.matchesBase(oak.defaultBlockState(), log.setValue(axis, Direction.Axis.Z)), "wrong axis");
+        var box = new net.minecraft.world.level.levelgen.structure.BoundingBox(base);
+        TreeGeneration.finish(level, box, blocks);
+        check(level.getBlockState(top) == log, "unscoped placements excluded");
+        check(TreeGeneration.place(level, blocks, random), "tree placement");
+        check(level.getBlockState(top) == oak.defaultBlockState() && level.getBlockState(base) == log
+            && level.getBlockState(top.above()) == log, "one log, walkable exit");
+        check(level.getBlockTicks().hasScheduledTick(top, oak), "grown tree tick");
+        check(oak.defaultBlockState().is(BlockTags.PREVENTS_NEARBY_LEAF_DECAY), "leaf support");
+        visitor.getAbilities().instabuild = false;
+        check(net.minecraft.world.level.block.LeavesBlock.getOptionalDistanceAt(oak.defaultBlockState())
+            .orElse(-1) == 0, "leaf distance");
+        var axe = new ItemStack(Items.IRON_AXE);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(top), Direction.NORTH, top, false);
+        for (var mimic : CreeperDiversity.MIMICS.values()) if (mimic instanceof LogMimicBlock wood) {
+            for (var direction : Direction.Axis.values()) {
+                var state = wood.defaultBlockState().setValue(axis, direction);
+                level.setBlockAndUpdate(top, state);
+                wood.useItemOn(axe, state, level, top, visitor, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                check(level.getBlockState(top) == wood.variant.stripped.defaultBlockState().setValue(axis, direction),
+                    "strip " + wood.variant + direction);
+                check(!wood.awaken(state, level, top), "stale log after stripping");
+            }
+        }
+        check(axe.getDamageValue() == 30, "axe durability " + axe.getDamageValue());
+        level.setBlockAndUpdate(top.above(3), Blocks.YELLOW_POPLAR_LEAVES.defaultBlockState());
+        check(LogMimicBlock.poplarLeaves(level, top).equals("yellow_poplar_leaves"), "yellow leaves");
+        level.setBlockAndUpdate(top.above(3), Blocks.ORANGE_POPLAR_LEAVES.defaultBlockState());
+        check(LogMimicBlock.poplarLeaves(level, top).equals("orange_poplar_leaves"), "orange leaves");
+        level.setBlockAndUpdate(top, oak.defaultBlockState());
+        visitor.setPos(5.5, 155.5, .49);
+        oak.tick(oak.defaultBlockState(), level, top, level.getRandom());
+        check(level.getBlockState(top).is(oak), "log outside 5");
+        visitor.setPos(5.5, 155.5, .5);
+        oak.tick(oak.defaultBlockState(), level, top, level.getRandom());
+        check(level.getBlockState(top).isAir() && level.getBlockState(base).isAir()
+            && level.getBlockState(top.above()) == log, "log 5-block ambush");
+        System.out.println("PASS tree placement, log ambush, leaf support, poplar colours, 30 axe cases");
     }
 
     private static void generation(ServerLevel level) {
@@ -302,7 +388,7 @@ public final class Probe {
         check(level.isPositionEntityTicking(top), "test chunk is ticking");
         for (var mimic : CreeperDiversity.MIMICS.values()) {
             var state = mimic.defaultBlockState();
-            check(state.is(mimic.variant == Variant.GRASS ? BlockTags.MINEABLE_WITH_SHOVEL : BlockTags.MINEABLE_WITH_PICKAXE), "tool " + mimic.variant.id);
+            check(state.is(mimic.variant.isLog() ? BlockTags.MINEABLE_WITH_AXE : mimic.variant == Variant.GRASS ? BlockTags.MINEABLE_WITH_SHOVEL : BlockTags.MINEABLE_WITH_PICKAXE), "tool " + mimic.variant.id);
             check(mimic.asItem() != Items.AIR, "block item " + mimic.variant.id);
             var loot = Block.getDrops(state, level, top, null, null, pick);
             var silkLoot = Block.getDrops(state, level, top, null, null, silk);
@@ -332,12 +418,13 @@ public final class Probe {
             String crown = ((AttachmentTarget) entity).getAttached(CreeperDiversity.CROWN);
             Integer grassColor = ((AttachmentTarget) entity).getAttached(CreeperDiversity.GRASS_COLOR);
             if (mimic.variant == Variant.GRASS) {
-                String biome = level.getBiome(base).unwrapKey().map(key -> key.identifier().getPath()).orElse("");
+                String biome = level.getBiome(top).unwrapKey().map(key -> key.identifier().getPath()).orElse("");
                 check(crown != null && GrassCrown.choicesFor(biome).contains(GrassCrown.byId(crown)),
                     "biome crown " + biome + " -> " + crown);
-                check(Integer.valueOf(GrassCrown.grassColor(level, base)).equals(grassColor),
+                check(Integer.valueOf(GrassCrown.grassColor(level, top)).equals(grassColor),
                     "biome grass colour " + biome + " -> " + grassColor);
-            } else check(crown == null, "only grass wears a crown");
+            } else if (mimic.variant == Variant.POPLAR) check("red_poplar_leaves".equals(crown), "poplar fallback");
+            else check(crown == null, "no dynamic crown");
             var reporter = net.minecraft.util.ProblemReporter.DISCARDING;
             var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
             entity.saveWithoutId(saved);
@@ -347,6 +434,8 @@ public final class Probe {
             if (mimic.variant == Variant.GRASS)
                 check(crown.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.CROWN))
                     && grassColor.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.GRASS_COLOR)), "saved crown");
+            if (mimic.variant == Variant.POPLAR)
+                check(crown.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.CROWN)), "saved poplar");
             entity.discard();
             System.out.println("PASS " + mimic.variant.id + " -> " + loot);
         }
