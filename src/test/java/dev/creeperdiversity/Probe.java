@@ -55,6 +55,12 @@ public final class Probe {
         var init = GameTestServer.class.getDeclaredMethod("initServer");
         init.setAccessible(true);
         init.invoke(server);
+        String region = System.getenv("CD_TREE_REGION");
+        if (region != null && !region.isBlank()) {
+            var coords = region.split(",");
+            treeSurvey(server.overworld(), Integer.parseInt(coords[0]), Integer.parseInt(coords[1]));
+            return;
+        }
         eggs(server.overworld());
         survey(server.overworld());
         canopySurvey(server.overworld());
@@ -149,6 +155,31 @@ public final class Probe {
         check(found[0] > 0 && found[1] > 0 && found[2] == found[0], "walkable natural caves");
         System.out.println("SURVEY seed " + level.getSeed() + " 144 chunks, total " + found[0]
             + ", covered " + found[1] + ", walkable " + found[2] + ", grass " + found[3] + ", trees " + found[4] + ", refs " + refs + ", starts " + starts);
+    }
+
+    // Run in a fresh test world per sample. Count completed terrain, not placement attempts.
+    private static void treeSurvey(ServerLevel level, int x0, int z0) {
+        int[] n = new int[6];
+        for (int x = x0; x < x0 + 32; x++) for (int z = z0; z < z0 + 32; z++) {
+            var chunk = level.getChunk(x, z);
+            chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock || s.getBlock() instanceof LeafMimicBlock, (pos, state) -> {
+                var block = state.getBlock();
+                if (block instanceof LeafMimicBlock || block instanceof LogMimicBlock) {
+                    boolean leaf = block instanceof LeafMimicBlock;
+                    boolean clear = leaf ? LeafMimicBlock.landing(chunk, pos) != null
+                        : ((LogMimicBlock) block).matchesBase(state, level.getBlockState(pos.below()))
+                          && MimicBlock.open(level, pos, state.getValue(MimicBlock.FACING));
+                    n[leaf ? 2 : 0]++;
+                    if (clear) n[leaf ? 3 : 1]++;
+                    System.out.printf("SITE %d %d %d %s %s %s%n", pos.getX(), pos.getY(), pos.getZ(),
+                        leaf ? "leaf" : "log", clear, BuiltInRegistries.BLOCK.getKey(block));
+                } else if (block instanceof GrassMimicBlock) n[4]++;
+                else if (block == CreeperDiversity.AIR_FACE) throw new AssertionError("wild air face");
+                else n[5]++;
+            });
+        }
+        System.out.printf("TREE_AB seed=%d origin=%d,%d chunks=1024 wild=1/%d logs=%d open=%d leaves=%d clear=%d grass=%d rocks=%d%n",
+            level.getSeed(), x0, z0, TreeGeneration.WILD, n[0], n[1], n[2], n[3], n[4], n[5]);
     }
 
     private static void canopySurvey(ServerLevel level) {

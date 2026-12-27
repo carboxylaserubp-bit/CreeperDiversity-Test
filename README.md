@@ -22,6 +22,8 @@
 /setblock ~6 ~1 ~ creeperdiversity:air_creeper[facing=west]
 ```
 
+[野外树拟态 A/B 试玩与生成统计](docs/tree-ab.md)
+
 ## 开发计划
 
 ### 已实现
