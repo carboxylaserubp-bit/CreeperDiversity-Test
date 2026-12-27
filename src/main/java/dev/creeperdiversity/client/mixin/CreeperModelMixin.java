@@ -27,6 +27,8 @@ abstract class CreeperModelMixin {
                     CubeListBuilder.create().texOffs(32, 0).addBox(-8, -16, 0, 16, 16, 0),
                     PartPose.offsetAndRotation(0, -7.95f, 0, 0, i == 0 ? .7854f : -.7854f, 0).scaled(.58f));
             }
+            head.addOrReplaceChild("cd_air",
+                CubeListBuilder.create().texOffs(32, 0).addBox(-4, -8, 0, 8, 8, 0), PartPose.ZERO);
             // A small stepped sprig on one temple. Keep both eyes clear.
             head.addOrReplaceChild("cd_leaves", CubeListBuilder.create()
                 .texOffs(32, 0).addBox(-2, -1.75f, -1.5f, 3, 2, 3)
@@ -44,6 +46,7 @@ abstract class CreeperModelMixin {
     private void visible(CreeperRenderState state, CallbackInfo ci) {
         if (!head.hasChild("cd_grass_0")) return;
         String skin = ((FabricRenderState) state).getData(RockSkins.ROCK);
+        head.getChild("cd_air").visible = Variant.AIR.id.equals(skin);
         boolean grass = Variant.GRASS.id.equals(skin);
         boolean snowy = (grass || (skin != null && skin.endsWith("_leaves")))
             && GrassCrown.SNOW.id.equals(((FabricRenderState) state).getData(RockSkins.CROWN));

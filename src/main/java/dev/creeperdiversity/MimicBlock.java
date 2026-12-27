@@ -66,7 +66,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
     protected void tick(BlockState state, ServerLevel level, BlockPos top, RandomSource random) {
         if (level.getDifficulty() != Difficulty.PEACEFUL && level.isSpawningMonsters()) {
             Direction face = state.getValue(FACING);
-            Vec3 origin = Vec3.atCenterOf(top).relative(face, .501);
+            Vec3 origin = Vec3.atCenterOf(top).relative(face, variant == Variant.AIR ? 0 : .501);
             for (var player : level.players()) {
                 if (!player.isAlive() || !triggers(player.gameMode(),
                         player.distanceToSqr(top.getX() + .5, top.getY() + .5, top.getZ() + .5))) continue;
@@ -115,6 +115,15 @@ public class MimicBlock extends HorizontalDirectionalBlock {
                 || !hasExit(level, top, side)) {
             creeper.discard();
             return false;
+        }
+        if (variant == Variant.AIR) {
+            // Leave the cell below completely untouched, including cave and void air.
+            if (!level.setBlockAndUpdate(top, Blocks.AIR.defaultBlockState())) {
+                creeper.discard();
+                return false;
+            }
+            creeper.spawnAnim();
+            return true;
         }
         BlockState air = Blocks.AIR.defaultBlockState();
         int flags = UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE;

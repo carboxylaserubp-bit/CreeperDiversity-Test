@@ -44,6 +44,15 @@ public final class AssetTest {
                 if (image.getWidth() != 16 || image.getHeight() != 16 || image.getPixel(0,0) != 0
                         || !icons.add(java.util.Arrays.hashCode(image.getPixels()))) throw new AssertionError(egg);
             }
+            if (variant == dev.creeperdiversity.Variant.AIR) {
+                try (var skin = RockSkins.airFace()) {
+                    for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) {
+                        boolean ink = y < 8 && x >= 32 && x < 48 && Face.PIXELS[y].charAt(x % 8) != '.';
+                        if ((skin.getPixel(x, y) != 0) != ink) throw new AssertionError("air face transparency");
+                    }
+                }
+                continue;
+            }
             if (variant.isLeaf()) {
                 try (var leaves = image("block/" + variant.id);
                      var pattern = image("entity/creeper/creeper");
@@ -129,6 +138,6 @@ public final class AssetTest {
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 35 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 36 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

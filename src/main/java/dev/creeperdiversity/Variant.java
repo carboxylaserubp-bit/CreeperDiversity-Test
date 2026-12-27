@@ -34,7 +34,8 @@ public enum Variant {
     ORANGE_POPLAR_LEAVES(Blocks.ORANGE_POPLAR_LEAVES, Blocks.AIR, 4),
     YELLOW_POPLAR_LEAVES(Blocks.YELLOW_POPLAR_LEAVES, Blocks.AIR, 4),
     AZALEA_LEAVES(Blocks.AZALEA_LEAVES, Blocks.AIR, 4),
-    FLOWERING_AZALEA_LEAVES(Blocks.FLOWERING_AZALEA_LEAVES, Blocks.AIR, 4);
+    FLOWERING_AZALEA_LEAVES(Blocks.FLOWERING_AZALEA_LEAVES, Blocks.AIR, 4),
+    AIR(Blocks.AIR, Blocks.AIR, 4);
 
     public final Block material;
     public final Block base;
@@ -49,6 +50,7 @@ public enum Variant {
     public boolean isLeaf() { return material instanceof net.minecraft.world.level.block.LeavesBlock; }
 
     public Block mimic() {
+        if (this == AIR) return CreeperDiversity.AIR_FACE;
         return isLeaf() ? CreeperDiversity.LEAVES.get(material) : CreeperDiversity.MIMICS.get(material);
     }
 

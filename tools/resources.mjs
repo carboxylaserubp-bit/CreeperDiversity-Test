@@ -31,6 +31,7 @@ const rocks = {
   orange_poplar_leaves: "橙色杨树叶",
   yellow_poplar_leaves: "黄色杨树叶",
   azalea_leaves: "杜鹃树叶",
+  air: "空气",
   flowering_azalea_leaves: "盛开的杜鹃树叶"
 };
 const ns = "creeperdiversity";
@@ -83,7 +84,17 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const grass = rock === "grass_block";
   const log = rock.endsWith("_log");
   const leaf = rock.endsWith("_leaves");
-  if (leaf) {
+  if (rock === "air") {
+    // A single, two-sided plane: no supporting cube, no cull face.
+    const pixels = mask.map(({from, to, faces}) => {
+      const mark = {texture:"#ink", tintindex:faces.north.tintindex};
+      return {from:[4 + from[0]/2, 2 + from[1]/2, 8], to:[4 + to[0]/2, 2 + to[1]/2, 8],
+        faces:{north:mark, south:mark}};
+    });
+    asset("models/block/" + id, {parent:"minecraft:block/block",
+      textures:{particle:"minecraft:block/gray_concrete", ink:"minecraft:block/gray_concrete"},
+      elements:pixels});
+  } else if (leaf) {
     leaves.push(ns + ":" + id);
     const canopy = Object.fromEntries(Object.entries(faces).map(([name, face]) =>
       [name, {...face, texture: "#side", tintindex: tints.length}]));
@@ -165,7 +176,7 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const png = join(root, "assets", ns, "textures/item", eggId + ".png");
   mkdirSync(dirname(png), {recursive: true});
   writeFileSync(png, egg(rock));
-  if (!grass && !log && !leaf) values.push(ns + ":" + id);
+  if (rock !== "air" && !grass && !log && !leaf) values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});

@@ -39,6 +39,7 @@ public final class RockSkins implements ClientModInitializer {
             .mapToObj(light -> BlockTintSources.constant(0xff000000 | light * 0x010101)).toList();
         var grass = new java.util.ArrayList<>(tints);
         grass.add(BlockTintSources.grass());
+        BlockColorRegistry.register(tints, CreeperDiversity.AIR_FACE);
         for (var mimic : CreeperDiversity.MIMICS.values())
             BlockColorRegistry.register(mimic.variant == Variant.GRASS ? grass : tints, mimic);
         for (var leaf : CreeperDiversity.LEAVES.values()) {
@@ -55,6 +56,14 @@ public final class RockSkins implements ClientModInitializer {
                 registerFoliage(client.getTextureManager(), leaf.variant.id, false);
                 registerFoliage(client.getTextureManager(), leaf.variant.id, true);
             }
+            var face = CreeperDiversity.id("textures/entity/air.png");
+            client.getTextureManager().registerAndLoad(face, new ReloadableTexture(face) {
+                @Override
+                public TextureContents loadContents(ResourceManager resources) {
+                    return new TextureContents(airFace(), null);
+                }
+            });
+            TEXTURES.put(Variant.AIR.id, face);
             var classic = client.getResourcePackRepository().getPack("programmer_art");
             for (var mimic : CreeperDiversity.MIMICS.values()) {
                 boolean turf = mimic.variant == Variant.GRASS;
@@ -91,6 +100,18 @@ public final class RockSkins implements ClientModInitializer {
         int rgb = grassColor & 0xffffff;
         if (crown == GrassCrown.SHORT_GRASS && rgb == GrassCrown.DEFAULT_COLOR) return Variant.GRASS.id;
         return Variant.GRASS.id + "/" + crown.id + "/" + Integer.toHexString(rgb | 0x1000000).substring(1);
+    }
+
+    // Both sides of a single plane, in the spare area outside vanilla body UVs.
+    static NativeImage airFace() {
+        var skin = new NativeImage(64, 32, true);
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+            if (Face.PIXELS[y].charAt(x) == '.') continue;
+            int color = Face.shade(0xff43494c, x, y);
+            skin.setPixel(32 + x, y, color);
+            skin.setPixel(40 + x, y, color);
+        }
+        return skin;
     }
 
     static int leafTint(String leaf) {

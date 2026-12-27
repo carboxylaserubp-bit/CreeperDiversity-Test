@@ -32,6 +32,8 @@ public final class CreeperDiversity implements ModInitializer {
     public static final String ID = "creeperdiversity";
     public static final Map<Block, MimicBlock> MIMICS = new LinkedHashMap<>();
     public static final Map<Block, LeafMimicBlock> LEAVES = new LinkedHashMap<>();
+    // Kept out of MIMICS: world generation must never select ordinary air.
+    public static MimicBlock AIR_FACE;
     static final Map<Block, SpawnEggItem> EGGS = new LinkedHashMap<>();
     static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("variants"));
     // Keep the 0.2.x attachment key for saved entities and eggs.
@@ -59,7 +61,11 @@ public final class CreeperDiversity implements ModInitializer {
             var properties = BlockBehaviour.Properties.ofFullCopy(rock)
                 .overrideLootTable(rock.getLootTable()).setId(key);
             Block block;
-            if (variant.isLeaf()) {
+            if (variant == Variant.AIR) {
+                AIR_FACE = new AirMimicBlock(BlockBehaviour.Properties.of().setId(key).noCollision()
+                    .noOcclusion().instabreak().noLootTable().noTerrainParticles());
+                block = AIR_FACE;
+            } else if (variant.isLeaf()) {
                 var leaf = new LeafMimicBlock(properties, variant);
                 LEAVES.put(rock, leaf);
                 block = leaf;
@@ -98,6 +104,7 @@ public final class CreeperDiversity implements ModInitializer {
         CreativeModeTabEvents.modifyOutputEvent(TAB).register(output -> {
             MIMICS.values().forEach(output::accept);
             LEAVES.values().forEach(output::accept);
+            output.accept(AIR_FACE);
             EGGS.values().forEach(output::accept);
         });
         ServerChunkEvents.CHUNK_LOAD.register(CreeperDiversity::generate);

@@ -92,7 +92,7 @@ public final class Probe {
         var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
             level.enabledFeatures(), true, level.registryAccess()));
-        check(tab.getDisplayItems().size() == 70, "creative tab");
+        check(tab.getDisplayItems().size() == 72, "creative tab");
         check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
             == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
         var pos = new BlockPos(8, 160, 8);
@@ -112,7 +112,7 @@ public final class Probe {
                 "egg default crown");
             mob.discard();
         }
-        System.out.println("PASS 70 creative entries, 35 egg spawns and vanilla lookup");
+        System.out.println("PASS 72 creative entries, 36 egg spawns and vanilla lookup");
     }
 
     private static void survey(ServerLevel level) {
@@ -240,6 +240,38 @@ public final class Probe {
         check(level.getBlockState(top) == state, "no player");
         level.players().add(visitor);
         try {
+            var face = CreeperDiversity.AIR_FACE;
+            var at = new BlockPos(7, 191, 7);
+            var mask = face.defaultBlockState();
+            var gap = Blocks.CAVE_AIR.defaultBlockState();
+            check(!CreeperDiversity.MIMICS.containsKey(Blocks.AIR) && !mask.isAir(), "no air generation");
+            check(mask.getCollisionShape(level, at).isEmpty() && !mask.getShape(level, at).isEmpty(), "passable removable face");
+            level.setBlockAndUpdate(at, mask);
+            level.setBlockAndUpdate(at.below(2), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(at.below(), Blocks.GLASS.defaultBlockState());
+            Runnable approach = () -> face.tick(mask, level, at, level.getRandom());
+            visitor.setPos(7.5, 190, 4.5);
+            approach.run();
+            check(level.getBlockState(at) == mask, "do not consume adjacent blocks");
+            level.setBlockAndUpdate(at.below(), gap);
+            visitor.mode = GameType.CREATIVE;
+            approach.run();
+            check(level.getBlockState(at) == mask, "creative setup");
+            visitor.mode = GameType.SURVIVAL;
+            visitor.setPos(7.5, 190, 9.5);
+            approach.run();
+            check(level.getBlockState(at) == mask, "back of air face");
+            visitor.setPos(7.5, 190, 4.5);
+            level.setBlockAndUpdate(at.north(2), Blocks.GLASS.defaultBlockState());
+            approach.run();
+            check(level.getBlockState(at) == mask, "obstructed air face");
+            level.setBlockAndUpdate(at.north(2), Blocks.AIR.defaultBlockState());
+            approach.run();
+            var ghosts = level.getEntities(EntityTypes.CREEPER, new AABB(at).inflate(3), e -> e.isAlive());
+            check(ghosts.size() == 1 && level.getBlockState(at).isAir() && level.getBlockState(at.below()) == gap
+                && "air".equals(((AttachmentTarget) ghosts.getFirst()).getAttached(CreeperDiversity.SKIN)), "air conversion");
+            ghosts.getFirst().discard();
+            System.out.println("PASS manual air face, creative setup, backing, glass, air preservation and survival trigger");
             leaves(level, visitor);
             logs(level, visitor);
             visitor.setPos(8.5, 128.5, 2.49);
