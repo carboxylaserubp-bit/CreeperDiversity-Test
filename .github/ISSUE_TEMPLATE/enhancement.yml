@@ -1,0 +1,24 @@
+name: "功能建议（Enhancement）"
+description: "提出新变种、伏击方式、难度平衡或其他改进建议。"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "你想添加或改进什么？"
+      description: "用自己的话描述想法即可，无需提供代码。"
+      placeholder: "例如，希望在下界的玄武岩三角洲遇到伪装成玄武岩的苦力怕。"
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: "这会怎样改变你的游戏体验？"
+      placeholder: "例如，希望探索下界时也能遇到伏击，还能通过观察岩壁提前发现危险。"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "玩法细节或参考图（选填）"
+      description: "可以补充生成地点、触发条件、玩家如何应对，或你担心的平衡问题。"

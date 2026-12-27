@@ -29,6 +29,10 @@
 - [ ] **0.9.0 · 合成与配置**　用火药和对应方块合成拟态方块，为布置预留时间，开放各系列的生成概率和唤醒距离设置。
 - [ ] **1.0.0 · 生存与联机验证**　测试长期生存、多人同步、旧存档升级、资源包重载及大量拟态同时存在时的性能。
 
+### 待定版本
+
+- [ ] **下界苦力怕系列**　探索用下界岩、玄武岩或黑石伪装的变种。具体材质、生成地点和伏击方式待讨论。
+
 ## 安装与试玩
 
 已测试的环境为 **Minecraft Java 26.3**、**Java 25**、**Fabric Loader 0.20.1** 和 **Fabric API 0.170.0+26.3**。
@@ -111,7 +115,14 @@
 
 ## 反馈问题
 
-欢迎在 [Issues](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues) 反馈。遇到异常时，请写明模组和游戏版本、单人或联机、难度、游戏模式、复现步骤，以及预期和实际发生的情况。生成问题请尽量附上种子、坐标和截图。公开日志前请遮去用户名、本机路径等个人信息。
+先看看 [已有反馈](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues)。如果还没人提过，点 [New issue](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new/choose) 选择表单，或直接使用下面的入口。
+
+| 入口 | 适用情况 | 自动标签 |
+| --- | --- | --- |
+| [报告 Bug](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new?template=bug.yml) | 崩溃、贴图异常、伏击没有按预期触发 | `bug` |
+| [功能建议](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new?template=enhancement.yml) | 新变种、玩法改进、难度或生成频率调整 | `enhancement` |
+
+反馈会公开显示。上传日志或截图前，请遮去用户名、本机路径、服务器地址等个人信息。
 
 ## 从源码构建
 

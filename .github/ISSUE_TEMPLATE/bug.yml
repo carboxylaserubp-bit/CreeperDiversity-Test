@@ -1,0 +1,42 @@
+name: "报告 Bug"
+description: "游戏崩溃、拟态没有触发、贴图显示异常等问题。"
+labels: ["bug"]
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: "游戏和模组版本"
+      placeholder: "例如 Minecraft 26.3，CreeperDiversity 0.3.0，Fabric API 0.170.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: "在哪里遇到的？"
+      options:
+        - "单人世界"
+        - "局域网联机"
+        - "多人服务器"
+        - "启动游戏时或其他情况"
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "怎样重现？"
+      description: "写下当时的难度、游戏模式和操作。偶发问题可以描述出错前的情景。"
+      placeholder: |
+        1. 普通难度、生存模式，找到一处草坡拟态。
+        2. 从正面走到距离它约 3 格的位置。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: "你预期会发生什么？实际发生了什么？"
+      placeholder: "例如，前方无遮挡，我以为苦力怕会现身，但它一直没有动。"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "补充信息（选填）"
+      description: "生成问题可附世界种子和坐标，显示问题可附截图和资源包名称。贴日志前请遮去用户名、本机路径、服务器地址等个人信息。"
