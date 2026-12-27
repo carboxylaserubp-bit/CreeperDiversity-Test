@@ -69,6 +69,15 @@ final class LogMimicBlock extends MimicBlock {
         return InteractionResult.SUCCESS;
     }
 
+    // Vanilla never calls useItemOn while a sneaking player holds an item. Real logs
+    // still strip then, because the axe does the work, so cover that case here.
+    static InteractionResult stripWhileSneaking(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
+        var pos = hit.getBlockPos();
+        var state = level.getBlockState(pos);
+        if (!player.isSecondaryUseActive() || !(state.getBlock() instanceof LogMimicBlock log)) return InteractionResult.PASS;
+        return log.useItemOn(player.getItemInHand(hand), state, level, pos, player, hand, hit);
+    }
+
     static String poplarLeaves(ServerLevel level, BlockPos top) {
         // Search upwards first, near the trunk. Never load a neighbouring chunk.
         for (int y = 1; y <= 16; y++) {

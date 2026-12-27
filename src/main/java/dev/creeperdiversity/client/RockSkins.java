@@ -229,7 +229,9 @@ public final class RockSkins implements ClientModInitializer {
             int u = x / scale, v = y / scale;
             // The grass planes and leaf crown share spare head UVs.
             if (tuft != null && v < 16 && u >= 32) {
-                int blade = sample(tuft, x % tile, y, tile, tile);
+                // Animated textures are vertical strips. Read the first square frame only.
+                int frame = Math.min(tuft.getWidth(), tuft.getHeight());
+                int blade = tuft.getPixel(x % tile * frame / tile, y * frame / tile);
                 skin.setPixel(x, y, tint(blade, tuftTint, tuftGain));
                 continue;
             }
