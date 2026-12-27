@@ -2,6 +2,7 @@ package dev.creeperdiversity.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.creeperdiversity.CreeperDiversity;
+import dev.creeperdiversity.GrassCrown;
 import java.io.IOException;
 import dev.creeperdiversity.Variant;
 import java.util.HashMap;
@@ -16,13 +17,17 @@ import net.minecraft.client.color.block.BlockTintSources;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ReloadableTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.renderer.texture.TextureContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 public final class RockSkins implements ClientModInitializer {
     public static final RenderStateDataKey<String> ROCK = RenderStateDataKey.create();
+    public static final RenderStateDataKey<String> CROWN = RenderStateDataKey.create();
+    public static final RenderStateDataKey<Integer> GRASS_COLOR = RenderStateDataKey.create();
     private static final Map<String, Identifier> TEXTURES = new HashMap<>();
     private static final Set<String> CLASSIC = Set.of("stone", "granite", "andesite", "diorite");
 
@@ -37,37 +42,89 @@ public final class RockSkins implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             var classic = client.getResourcePackRepository().getPack("programmer_art");
             for (var mimic : CreeperDiversity.MIMICS.values()) {
-                Identifier id = CreeperDiversity.id("textures/entity/" + mimic.variant.id + ".png");
                 boolean turf = mimic.variant == Variant.GRASS;
                 Identifier source = blockTexture(turf ? "dirt" : mimic.variant.id);
-                client.getTextureManager().registerAndLoad(id, new ReloadableTexture(source) {
-                    @Override
-                    public TextureContents loadContents(ResourceManager resources) throws IOException {
-                        var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
-                        try (var grain = TextureContents.load(resources, pattern);
-                             var material = TextureContents.load(resources, source)) {
-                            if (turf) {
-                                try (var lawn = TextureContents.load(resources, blockTexture("grass_block_top"));
-                                     var tuft = TextureContents.load(resources, blockTexture("short_grass"))) {
-                                    return new TextureContents(compose(material.image(), grain.image(), lawn.image(), tuft.image()), null);
-                                }
-                            }
-                            if (classic != null && CLASSIC.contains(mimic.variant.id)
-                                    && resources.getResourceOrThrow(source).sourcePackId().equals("vanilla")) {
-                                var skin = classicSkin(classic, source, grain.image());
-                                if (skin != null) return new TextureContents(skin, null);
-                            }
-                            return new TextureContents(compose(material.image(), grain.image(), null, null), null);
-                        }
-                    }
-                });
-                TEXTURES.put(mimic.variant.id, id);
+                if (!turf) {
+                    Identifier id = CreeperDiversity.id("textures/entity/" + mimic.variant.id + ".png");
+                    register(client.getTextureManager(), mimic.variant, source, id, null, GrassCrown.DEFAULT_COLOR, classic);
+                    TEXTURES.put(mimic.variant.id, id);
+                    continue;
+                }
+                for (var crown : GrassCrown.values()) {
+                    int grassColor = GrassCrown.DEFAULT_COLOR;
+                    String key = key(crown, grassColor);
+                    Identifier id = CreeperDiversity.id("textures/entity/" + key + ".png");
+                    register(client.getTextureManager(), mimic.variant, source, id, crown, grassColor, classic);
+                    TEXTURES.put(key, id);
+                }
             }
         });
     }
 
+    private static String key(GrassCrown crown, int grassColor) {
+        int rgb = grassColor & 0xffffff;
+        if (crown == GrassCrown.SHORT_GRASS && rgb == GrassCrown.DEFAULT_COLOR) return Variant.GRASS.id;
+        return Variant.GRASS.id + "/" + crown.id + "/" + String.format("%06x", rgb);
+    }
+
+    private static void register(TextureManager manager, Variant variant, Identifier source, Identifier id,
+                                 GrassCrown crown, int grassColor, Pack classic) {
+        manager.registerAndLoad(id, new ReloadableTexture(source) {
+            @Override
+            public TextureContents loadContents(ResourceManager resources) throws IOException {
+                if (crown != null) return grassContents(resources, crown, grassColor);
+                var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
+                try (var grain = TextureContents.load(resources, pattern);
+                     var material = TextureContents.load(resources, source)) {
+                    if (classic != null && CLASSIC.contains(variant.id)
+                            && resources.getResourceOrThrow(source).sourcePackId().equals("vanilla")) {
+                        var skin = classicSkin(classic, source, grain.image());
+                        if (skin != null) return new TextureContents(skin, null);
+                    }
+                    return new TextureContents(compose(material.image(), grain.image(), null, null), null);
+                }
+            }
+        });
+    }
+
+    private static TextureContents grassContents(ResourceManager resources, GrassCrown crown, int grassColor)
+            throws IOException {
+        var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
+        try (var grain = TextureContents.load(resources, pattern);
+             var material = TextureContents.load(resources, blockTexture("dirt"));
+             var lawn = TextureContents.load(resources, blockTexture("grass_block_top"));
+             var tuft = TextureContents.load(resources, blockTexture(crown.id))) {
+            return new TextureContents(compose(material.image(), grain.image(), lawn.image(), tuft.image(),
+                grassColor, crown.color(grassColor), crown.gain), null);
+        }
+    }
+
     public static Identifier texture(String name) {
         return TEXTURES.get(name);
+    }
+
+    public static Identifier texture(String rock, String crown) {
+        return texture(rock, crown, GrassCrown.DEFAULT_COLOR);
+    }
+
+    public static Identifier texture(String rock, String crown, int grassColor) {
+        if (!Variant.GRASS.id.equals(rock)) return TEXTURES.get(rock);
+        var plant = GrassCrown.byId(crown);
+        int rgb = grassColor & 0xffffff;
+        String key = key(plant, rgb);
+        var existing = TEXTURES.get(key);
+        if (existing != null) return existing;
+        Identifier id = CreeperDiversity.id("textures/entity/" + key + ".png");
+        TEXTURES.put(key, id);
+        // Grass colour is continuous (and swamp adds local noise), so coloured
+        // skins are registered lazily instead of keeping a fixed biome table.
+        Minecraft.getInstance().getTextureManager().registerAndLoad(id, new ReloadableTexture(blockTexture("dirt")) {
+            @Override
+            public TextureContents loadContents(ResourceManager resources) throws IOException {
+                return grassContents(resources, plant, rgb);
+            }
+        });
+        return id;
     }
 
     // Read the optional bundled pack locally, without enabling it for the world.
@@ -113,6 +170,11 @@ public final class RockSkins implements ClientModInitializer {
     // Preserve mineral hue and local details. Borrow luminance from the active
     // creeper texture, skipping its facial features and unused transparent UVs.
     static NativeImage compose(NativeImage material, NativeImage grain, NativeImage lawn, NativeImage tuft) {
+        return compose(material, grain, lawn, tuft, GrassCrown.DEFAULT_COLOR, GrassCrown.DEFAULT_COLOR, 1.05);
+    }
+
+    static NativeImage compose(NativeImage material, NativeImage grain, NativeImage lawn, NativeImage tuft,
+                               int grassColor, int tuftTint, double tuftGain) {
         int size = Math.min(material.getWidth(), material.getHeight());
         int scale = Math.clamp(size / 16, 1, 8);
         int tile = 16 * scale;
@@ -122,7 +184,7 @@ public final class RockSkins implements ClientModInitializer {
             // Two sides of the decorative crossed planes use spare head UVs.
             if (tuft != null && v < 16 && u >= 32) {
                 int blade = sample(tuft, x % tile, y, tile, tile);
-                skin.setPixel(x, y, tint(blade, 0x91bd59, 1.05));
+                skin.setPixel(x, y, tint(blade, tuftTint, tuftGain));
                 continue;
             }
             boolean face = u >= 8 && u < 16 && v >= 8 && v < 16;
@@ -135,7 +197,7 @@ public final class RockSkins implements ClientModInitializer {
             int ref = sample(grain, face ? x + tile : x, y, skin.getWidth(), skin.getHeight());
             double light = ((ref >> 16 & 255) * .25 + (ref >> 8 & 255) * .6 + (ref & 255) * .15);
             double gain = (ref >>> 24) < 128 ? 1 : Math.clamp(1 + (light - 129) / 172, .61, 1.48);
-            color = tint(color | 0xff000000, green ? 0x91bd59 : 0xffffff, gain);
+            color = tint(color | 0xff000000, green ? grassColor : 0xffffff, gain);
             if (face) color = Face.shade(color, u - 8, v - 8);
             skin.setPixel(x, y, color);
         }

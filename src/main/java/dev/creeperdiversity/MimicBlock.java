@@ -91,6 +91,11 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         creeper.setYHeadRot(side.toYRot());
         creeper.setYBodyRot(side.toYRot());
         ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, variant.id);
+        if (variant == Variant.GRASS) {
+            var crown = GrassCrown.pick(level, base, level.getRandom());
+            ((AttachmentTarget) creeper).setAttached(CreeperDiversity.CROWN, crown.id);
+            ((AttachmentTarget) creeper).setAttached(CreeperDiversity.GRASS_COLOR, GrassCrown.grassColor(level, base));
+        }
 
         // Insert first. A rejected entity must never consume either block. Recheck
         // after third-party spawn callbacks, before changing the world.

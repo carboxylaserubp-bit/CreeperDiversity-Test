@@ -37,6 +37,12 @@ public final class CreeperDiversity implements ModInitializer {
     public static final AttachmentType<String> SKIN = AttachmentRegistry.create(id("rock"), builder -> builder
         .persistent(Codec.STRING)
         .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
+    public static final AttachmentType<String> CROWN = AttachmentRegistry.create(id("crown"), builder -> builder
+        .persistent(Codec.STRING)
+        .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
+    public static final AttachmentType<Integer> GRASS_COLOR = AttachmentRegistry.create(id("grass_color"), builder -> builder
+        .persistent(Codec.INT)
+        .syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(ID, path);
@@ -60,6 +66,12 @@ public final class CreeperDiversity implements ModInitializer {
             // when vanilla transfers the egg's entity data into a spawner.
             var attachments = new CompoundTag();
             attachments.putString(id("rock").toString(), name);
+            // Eggs have no biome to sample. They carry the original grass tuft;
+            // wild mimics choose their crown at the place where they wake.
+            if (variant == Variant.GRASS) {
+                attachments.putString(id("crown").toString(), GrassCrown.SHORT_GRASS.id);
+                attachments.putInt(id("grass_color").toString(), GrassCrown.DEFAULT_COLOR);
+            }
             var data = new CompoundTag();
             data.put("fabric:attachments", attachments);
             var egg = new SpawnEggItem(new Item.Properties().setId(eggKey).spawnEgg(EntityTypes.CREEPER)
