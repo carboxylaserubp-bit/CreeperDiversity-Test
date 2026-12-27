@@ -5,6 +5,8 @@ import java.util.SplittableRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
@@ -16,7 +18,34 @@ import static net.minecraft.world.level.block.state.properties.BlockStatePropert
 
 public final class TreeGeneration {
     public static final ScopedValue<ServerLevel> SAPLING = ScopedValue.newInstance();
-    static final int WILD = 200, GROWN = 2000;
+    // Nonzero only in isolated A/B control builds produced by tools/tree-ab.ps1.
+    static final int CONTROL_RATE = 0;
+    static final int GROWN = 2000;
+    private static final Set<ResourceKey<Biome>> OPEN = Set.of(
+        Biomes.FOREST, Biomes.FLOWER_FOREST, Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS,
+        Biomes.SNOWY_PLAINS, Biomes.MEADOW, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU,
+        Biomes.WINDSWEPT_SAVANNA, Biomes.SPARSE_JUNGLE, Biomes.WOODED_BADLANDS, Biomes.SWAMP);
+    private static final Set<ResourceKey<Biome>> MEDIUM = Set.of(
+        Biomes.BIRCH_FOREST, Biomes.DAPPLED_FOREST, Biomes.CHERRY_GROVE, Biomes.TAIGA, Biomes.SNOWY_TAIGA,
+        Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA, Biomes.GROVE, Biomes.WINDSWEPT_FOREST);
+
+    static int denominator(ResourceKey<Biome> biome) {
+        // Dense forests and unknown biomes keep the original conservative rate.
+        if (OPEN.contains(biome)) return 100;
+        if (MEDIUM.contains(biome)) return 150;
+        return 200;
+    }
+
+    // Keep the same sites when thinning a 1/100 sample. Of 600 equally likely
+    // tickets, select 6, 4 or 3. The three original 1/200 tickets always survive.
+    static boolean accepts(int ticket, int denominator) {
+        return switch (denominator) {
+            case 100 -> ticket % 100 == 0;
+            case 150 -> ticket % 200 == 0 || ticket == 100;
+            case 200 -> ticket % 200 == 0;
+            default -> throw new IllegalArgumentException("Unexpected tree rate " + denominator);
+        };
+    }
 
     public static void finish(WorldGenLevel world, BoundingBox box, Set<BlockPos> trunks, Set<BlockPos> leaves) {
         boolean wild = world instanceof WorldGenRegion;
@@ -27,7 +56,16 @@ public final class TreeGeneration {
         long seed = level.getSeed() ^ BlockPos.asLong(box.minX(), box.minY(), box.minZ())
             ^ 0xd5b9a3025ea8741cL ^ (wild ? 0 : level.getGameTime());
         var random = new SplittableRandom(seed);
-        if (random.nextInt(wild ? WILD : GROWN) != 0) return;
+        if (wild) {
+            int ticket = random.nextInt(600);
+            if (!accepts(ticket, 100)) return;
+            // Only the rare candidate needs a biome lookup. Use the lowest trunk
+            // position with stable tie-breaking, including trees across a border.
+            var root = java.util.Collections.min(trunks);
+            int rate = CONTROL_RATE != 0 ? CONTROL_RATE
+                : denominator(world.getBiome(root).unwrapKey().orElse(Biomes.THE_VOID));
+            if (!accepts(ticket, rate)) return;
+        } else if (random.nextInt(GROWN) != 0) return;
         placeTree(world, trunks, leaves, random);
     }
 

@@ -39,7 +39,7 @@ public final class RockSkins implements ClientModInitializer {
             .mapToObj(light -> BlockTintSources.constant(0xff000000 | light * 0x010101)).toList();
         var grass = new java.util.ArrayList<>(tints);
         grass.add(BlockTintSources.grass());
-        BlockColorRegistry.register(tints, CreeperDiversity.AIR_FACE);
+        BlockColorRegistry.register(java.util.List.of(BlockTintSources.constant(0xff000000)), CreeperDiversity.AIR_FACE);
         for (var mimic : CreeperDiversity.MIMICS.values())
             BlockColorRegistry.register(mimic.variant == Variant.GRASS ? grass : tints, mimic);
         for (var leaf : CreeperDiversity.LEAVES.values()) {
@@ -106,10 +106,10 @@ public final class RockSkins implements ClientModInitializer {
     static NativeImage airFace() {
         var skin = new NativeImage(64, 32, true);
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
-            if (Face.PIXELS[y].charAt(x) == '.') continue;
-            int color = Face.shade(0xff43494c, x, y);
-            skin.setPixel(32 + x, y, color);
-            skin.setPixel(40 + x, y, color);
+            char pixel = Face.PIXELS[y].charAt(x);
+            if (pixel == '.' || pixel - '0' > Face.AIR_MAX_TONE) continue;
+            skin.setPixel(32 + x, y, 0xff000000);
+            skin.setPixel(40 + x, y, 0xff000000);
         }
         return skin;
     }
@@ -151,7 +151,7 @@ public final class RockSkins implements ClientModInitializer {
         try (var tile = new NativeImage(size, size, false)) {
             int r = 0, g = 0, b = 0, n = 0;
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
-                int c = sample(material, x, y, size, size);
+                int c = framePixel(material, x, y, size);
                 if ((c >>> 24) < 128) continue;
                 r += c >> 16 & 255;
                 g += c >> 8 & 255;
@@ -160,10 +160,11 @@ public final class RockSkins implements ClientModInitializer {
             }
             int shade = n == 0 ? 0xff688137 : tint(0xff000000 | (r/n << 16) | (g/n << 8) | b/n, rgb, .66);
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
-                int c = sample(material, x, y, size, size);
+                int c = framePixel(material, x, y, size);
                 tile.setPixel(x, y, (c >>> 24) < 128 ? shade : tint(c | 0xff000000, rgb, 1));
             }
-            return compose(tile, grain, snow, snow, 0xffffff, 0xffffff, 1);
+            // Snow lives only on the cap. Keep every leaf texel below the seam intact.
+            return compose(tile, grain, null, snow, 0xffffff, 0xffffff, 1);
         }
     }
 
@@ -282,6 +283,11 @@ public final class RockSkins implements ClientModInitializer {
         return Identifier.withDefaultNamespace("textures/block/" + name + ".png");
     }
 
+    private static int framePixel(NativeImage image, int x, int y, int tile) {
+        int edge = Math.min(image.getWidth(), image.getHeight());
+        return image.getPixel(x * edge / tile, y * edge / tile);
+    }
+
     private static int sample(NativeImage image, int x, int y, int width, int height) {
         return image.getPixel(x * image.getWidth() / width, y * image.getHeight() / height);
     }
@@ -313,8 +319,7 @@ public final class RockSkins implements ClientModInitializer {
             // The grass planes, snow cap and leaves share unused head UVs.
             if (tuft != null && v < 16 && u >= 32) {
                 // Animated textures are vertical strips. Read the first square frame only.
-                int frame = Math.min(tuft.getWidth(), tuft.getHeight());
-                int blade = tuft.getPixel(x % tile * frame / tile, y * frame / tile);
+                int blade = framePixel(tuft, x % tile, y, tile);
                 skin.setPixel(x, y, tint(blade, tuftTint, tuftGain));
                 continue;
             }
@@ -322,8 +327,7 @@ public final class RockSkins implements ClientModInitializer {
             boolean green = lawn != null && v < 16 && u < 32 &&
                 (v < 8 ? u >= 8 && u < 16 : v == 8 || (v == 9 && (u * 7 % 11) < 4));
             var source = green ? lawn : material;
-            int edge = Math.min(source.getWidth(), source.getHeight());
-            int color = source.getPixel(x % tile * edge / tile, y % tile * edge / tile);
+            int color = framePixel(source, x % tile, y % tile, tile);
             // Use the back of the head under the custom six-tone face.
             int ref = sample(grain, face ? x + tile : x, y, skin.getWidth(), skin.getHeight());
             double light = ((ref >> 16 & 255) * .25 + (ref >> 8 & 255) * .6 + (ref & 255) * .15);

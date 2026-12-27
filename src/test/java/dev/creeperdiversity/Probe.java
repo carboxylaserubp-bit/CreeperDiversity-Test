@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -49,6 +50,7 @@ public final class Probe {
             && !stone.triggers(GameType.SPECTATOR, 0), "range and modes");
         System.out.println("PASS registry, renderer mixin, modes and radius");
         crowns();
+        treeRates();
         var access = LevelStorageSource.createDefault(Path.of("worlds")).createAccess("probe");
         var server = GameTestServer.create(Thread.currentThread(), access,
             ServerPacksSource.createPackRepository(access), Optional.empty(), false, 1);
@@ -71,6 +73,28 @@ public final class Probe {
         proximity(server.overworld());
         generation(server.overworld());
         System.out.println("PASS CreeperDiversity");
+    }
+
+    private static void treeRates() {
+        check(TreeGeneration.denominator(Biomes.FOREST) == 100 && TreeGeneration.denominator(Biomes.SAVANNA) == 100,
+            "open forest rate");
+        check(TreeGeneration.denominator(Biomes.BIRCH_FOREST) == 150 && TreeGeneration.denominator(Biomes.SNOWY_TAIGA) == 150,
+            "middle rate");
+        for (var key : java.util.List.of(Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.DARK_FOREST, Biomes.PALE_GARDEN,
+                Biomes.MANGROVE_SWAMP, Biomes.JUNGLE, Biomes.THE_VOID))
+            check(TreeGeneration.denominator(key) == 200, "dense or fallback rate " + key);
+        for (int rate : new int[]{100, 150, 200}) {
+            int accepted = 0;
+            for (int ticket = 0; ticket < 600; ticket++) {
+                boolean keep = TreeGeneration.accepts(ticket, rate);
+                if (keep) accepted++;
+                check(!keep || TreeGeneration.accepts(ticket, 100), "never add sites above B");
+                check(keep || !TreeGeneration.accepts(ticket, 200), "never drop original A tickets");
+            }
+            check(accepted * rate == 600, "exact wild rate " + rate);
+        }
+        check(TreeGeneration.GROWN == 2000, "sapling rate");
+        System.out.println("PASS biome groups, nested wild rates and natural saplings");
     }
 
     private static void crowns() {
@@ -185,8 +209,12 @@ public final class Probe {
     // Run in a fresh test world per sample. Count completed terrain, not placement attempts.
     private static void treeSurvey(ServerLevel level, int x0, int z0) {
         int[] n = new int[6];
+        var biomes = new java.util.TreeMap<String, Integer>();
         for (int x = x0; x < x0 + 32; x++) for (int z = z0; z < z0 + 32; z++) {
             var chunk = level.getChunk(x, z);
+            var center = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+                new BlockPos(x * 16 + 8, 0, z * 16 + 8));
+            biomes.merge(level.getBiome(center).unwrapKey().orElseThrow().identifier().getPath(), 1, Integer::sum);
             chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock || s.getBlock() instanceof LeafMimicBlock, (pos, state) -> {
                 var block = state.getBlock();
                 if (block instanceof LeafMimicBlock || block instanceof LogMimicBlock) {
@@ -196,15 +224,18 @@ public final class Probe {
                           && MimicBlock.open(level, pos, state.getValue(MimicBlock.FACING));
                     n[leaf ? 2 : 0]++;
                     if (clear) n[leaf ? 3 : 1]++;
-                    System.out.printf("SITE %d %d %d %s %s %s%n", pos.getX(), pos.getY(), pos.getZ(),
-                        leaf ? "leaf" : "log", clear, BuiltInRegistries.BLOCK.getKey(block));
+                    System.out.printf("SITE %d %d %d %s %s %s %s%n", pos.getX(), pos.getY(), pos.getZ(),
+                        leaf ? "leaf" : "log", clear, BuiltInRegistries.BLOCK.getKey(block),
+                        level.getBiome(pos).unwrapKey().orElseThrow().identifier().getPath());
                 } else if (block instanceof GrassMimicBlock) n[4]++;
                 else if (block == CreeperDiversity.AIR_FACE) throw new AssertionError("wild air face");
                 else n[5]++;
             });
         }
-        System.out.printf("TREE_AB seed=%d origin=%d,%d chunks=1024 wild=1/%d logs=%d open=%d leaves=%d clear=%d grass=%d rocks=%d%n",
-            level.getSeed(), x0, z0, TreeGeneration.WILD, n[0], n[1], n[2], n[3], n[4], n[5]);
+        System.out.println("SURFACE " + biomes);
+        System.out.printf("TREE_AB seed=%d origin=%d,%d chunks=1024 wild=%s logs=%d open=%d leaves=%d clear=%d grass=%d rocks=%d%n",
+            level.getSeed(), x0, z0, TreeGeneration.CONTROL_RATE == 0 ? "biome" : "1/" + TreeGeneration.CONTROL_RATE,
+            n[0], n[1], n[2], n[3], n[4], n[5]);
     }
 
     private static void canopySurvey(ServerLevel level) {

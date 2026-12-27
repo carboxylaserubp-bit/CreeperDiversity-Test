@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.5.1-air.1",
+  "version": "0.5.1-air.2",
   "name": "CreeperDiversity",
   "description": "Vanilla creeper ambushes in cave walls, grassy and snowy hillsides, tree trunks and leafy canopies. Optional manually placed air faces.",
   "environment": "*",

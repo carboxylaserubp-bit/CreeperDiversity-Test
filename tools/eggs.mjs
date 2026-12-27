@@ -87,6 +87,10 @@ export function egg(rock) {
       const shell = rock === "grass_block" && (y < 5 || (y === 5 && grain < 10))
         ? [0x79a847, 0x507736, 0xa0cb65] : palette;
       const offset = y * 65 + 1 + x * 4;
+      if (rock === "air" && (pixel === "D" || pixel === "K")) {
+        scan[offset + 3] = 255;
+        continue;
+      }
       for (let k = 0; k < 3; k++) {
         const c = (shell[fleck] >>> (16 - k * 8)) & 255;
         const shine = pixel === "h" && x + y < 10 ? 32 : 0;

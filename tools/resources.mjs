@@ -46,6 +46,7 @@ const lights = face.match(/LIGHT = \{([\d, ]+)\}/)[1].split(",").map(Number);
 const tints = lights.map(n => ({type: "minecraft:constant", value: 0xff000000 | n * 0x010101}));
 const pattern = [...face.matchAll(/"([.0-9]{8})"/g)].map(match => match[1]);
 assert.equal(pattern.length, 8);
+const airMax = Number(face.match(/AIR_MAX_TONE = (\d+)/)[1]);
 const mask = [];
 for (const [row, pixels] of pattern.entries()) {
   for (const run of pixels.matchAll(/(\d)\1*/g)) {
@@ -86,11 +87,12 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const leaf = rock.endsWith("_leaves");
   if (rock === "air") {
     // A single, two-sided plane: no supporting cube, no cull face.
-    const pixels = mask.map(({from, to, faces}) => {
-      const mark = {texture:"#ink", tintindex:faces.north.tintindex};
+    const pixels = mask.filter(m => m.faces.north.tintindex <= airMax).map(({from, to}) => {
+      const mark = {texture:"#ink", tintindex:0};
       return {from:[4 + from[0]/2, 2 + from[1]/2, 8], to:[4 + to[0]/2, 2 + to[1]/2, 8],
         faces:{north:mark, south:mark}};
     });
+    assert.equal(pixels.reduce((n, p) => n + p.to[0] - p.from[0], 0), 20);
     asset("models/block/" + id, {parent:"minecraft:block/block",
       textures:{particle:"minecraft:block/gray_concrete", ink:"minecraft:block/gray_concrete"},
       elements:pixels});
@@ -162,7 +164,7 @@ for (const [rock, zh] of Object.entries(rocks)) {
   } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
   if (!log && !grass && !leaf) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
-  asset("items/" + id, {model: {type: "minecraft:model", model: leaf ? ns + ":item/" + id : model, tints: leaf ? [...tints, {type:"minecraft:constant",value:0xff000000 | (leafColors[rock] ?? 0xffffff)}] : grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
+  asset("items/" + id, {model: {type: "minecraft:model", model: leaf ? ns + ":item/" + id : model, tints: rock === "air" ? [{type:"minecraft:constant",value:-16777216}] : leaf ? [...tints, {type:"minecraft:constant",value:0xff000000 | (leafColors[rock] ?? 0xffffff)}] : grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
   const key = "block." + ns + "." + id;
   names.zh_cn[key] = zh + "苦力怕方块";
   names.en_us[key] = rock.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) + " Creeper Block";

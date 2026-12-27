@@ -46,9 +46,10 @@ public final class AssetTest {
             }
             if (variant == dev.creeperdiversity.Variant.AIR) {
                 try (var skin = RockSkins.airFace()) {
+                    int[] rows = {0, 0, 0x66, 0x66, 0x18, 0x3c, 0x3c, 0x24};
                     for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) {
-                        boolean ink = y < 8 && x >= 32 && x < 48 && Face.PIXELS[y].charAt(x % 8) != '.';
-                        if ((skin.getPixel(x, y) != 0) != ink) throw new AssertionError("air face transparency");
+                        boolean ink = y < 8 && x >= 32 && x < 48 && (rows[y] & 1 << (x % 8)) != 0;
+                        if (skin.getPixel(x, y) != (ink ? 0xff000000 : 0)) throw new AssertionError("air ink");
                     }
                 }
                 continue;
@@ -61,6 +62,8 @@ public final class AssetTest {
                      var cap = RockSkins.foliage(leaves, pattern, snow, RockSkins.leafTint(variant.id))) {
                     for (int y = 8; y < 16; y++) for (int x = 8; x < 16; x++)
                         if ((bare.getPixel(x,y) >>> 24) != 255) throw new AssertionError("leaf face hole");
+                    for (int y = 0; y < 16; y++) for (int x = 0; x < 32; x++)
+                        if (bare.getPixel(x,y) != cap.getPixel(x,y)) throw new AssertionError("snow leaked into leaves");
                     if (cap.getPixel(32,0) != snow.getPixel(0,0)) throw new AssertionError("snow texture");
                 }
                 continue;
@@ -117,6 +120,11 @@ public final class AssetTest {
                  var actual = RockSkins.compose(gray, pattern, null, animated)) {
                 if (!java.util.Arrays.equals(expected.getPixels(), actual.getPixels()))
                     throw new AssertionError("animated crown must use its first frame");
+            }
+            try (var expected = RockSkins.foliage(still, pattern, null, 0xffffff);
+                 var actual = RockSkins.foliage(animated, pattern, null, 0xffffff)) {
+                if (!java.util.Arrays.equals(expected.getPixels(), actual.getPixels()))
+                    throw new AssertionError("animated foliage must use its first frame");
             }
         }
         var tones = new java.util.HashSet<Integer>();

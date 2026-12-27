@@ -3,6 +3,8 @@ package dev.creeperdiversity.client;
 // Both the generated block models and the entity skin use these light levels.
 // Each digit selects a multiplier on the underlying stone, not a flat paint color.
 final class Face {
+    // The air face keeps only the solid core. The model generator reads this too.
+    static final int AIR_MAX_TONE = 3;
     static final int[] LIGHT = {14, 38, 74, 119, 168, 212};
     static final String[] PIXELS = {
         "........",
