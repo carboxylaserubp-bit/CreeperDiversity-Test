@@ -61,6 +61,7 @@ public final class Probe {
             treeSurvey(server.overworld(), Integer.parseInt(coords[0]), Integer.parseInt(coords[1]));
             return;
         }
+        grassColors(server.overworld());
         eggs(server.overworld());
         survey(server.overworld());
         canopySurvey(server.overworld());
@@ -92,6 +93,30 @@ public final class Probe {
         check(seen.size() >= 8 && seen.contains(GrassCrown.RED_TULIP) && seen.contains(GrassCrown.LILY_OF_THE_VALLEY),
             "flower forest variety");
         System.out.println("PASS grass crowns: " + GrassCrown.values().length + " styles, biome pools, legacy fallback");
+    }
+
+    // This process never loads the colormap either, exactly like a dedicated server.
+    private static void grassColors(ServerLevel level) {
+        var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var dark = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.DARK_FOREST).value();
+        var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS).value();
+        var pale = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PALE_GARDEN).value();
+        var pos = new BlockPos(8, 64, 8);
+        check(net.minecraft.world.level.GrassColor.getDefaultColor() == 0, "colormap absent");
+        check(GrassCrown.grassColor(plains, pos) == GrassCrown.DEFAULT_COLOR, "server plains colour");
+        check(GrassCrown.grassColor(dark, pos) == 0x5c7831, "server dark forest colour "
+            + Integer.toHexString(GrassCrown.grassColor(dark, pos)));
+        check(GrassCrown.grassColor(pale, pos) == 0x778272, "server pale garden colour");
+        var map = new int[65536];
+        java.util.Arrays.fill(map, 0xff79c05a);
+        net.minecraft.world.level.GrassColor.init(map);
+        try {
+            check(GrassCrown.grassColor(plains, pos) == 0x79c05a, "client plains colour");
+            check(GrassCrown.grassColor(dark, pos) == (dark.getGrassColor(8.5, 8.5) & 0xffffff), "client dark forest colour");
+        } finally {
+            net.minecraft.world.level.GrassColor.init(new int[65536]);
+        }
+        System.out.println("PASS grass colours with and without the client colormap");
     }
 
     private static void eggs(ServerLevel level) {
@@ -515,6 +540,22 @@ public final class Probe {
             }
         }
         check(axe.getDamageValue() == 30, "axe durability " + axe.getDamageValue());
+        // Go through the real interaction path: sneaking skips Block.useItemOn.
+        visitor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, axe);
+        for (boolean sneaking : new boolean[]{false, true}) {
+            level.setBlockAndUpdate(top, oak.defaultBlockState());
+            visitor.setShiftKeyDown(sneaking);
+            visitor.gameMode.useItemOn(visitor, level, axe, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            check(level.getBlockState(top).is(Blocks.STRIPPED_OAK_LOG), "strip through game mode, sneaking=" + sneaking);
+        }
+        check(axe.getDamageValue() == 32, "one durability per strip " + axe.getDamageValue());
+        level.setBlockAndUpdate(top, oak.defaultBlockState());
+        var stick = new ItemStack(Items.STICK);
+        visitor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stick);
+        visitor.gameMode.useItemOn(visitor, level, stick, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+        check(level.getBlockState(top).is(oak), "sneaking without an axe");
+        visitor.setShiftKeyDown(false);
+        visitor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         level.setBlockAndUpdate(top.above(3), Blocks.YELLOW_POPLAR_LEAVES.defaultBlockState());
         check(LogMimicBlock.poplarLeaves(level, top).equals("yellow_poplar_leaves"), "yellow leaves");
         level.setBlockAndUpdate(top.above(3), Blocks.ORANGE_POPLAR_LEAVES.defaultBlockState());

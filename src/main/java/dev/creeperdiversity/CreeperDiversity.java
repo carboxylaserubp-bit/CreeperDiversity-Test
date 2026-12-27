@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.attachment.v1.*;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -108,6 +109,7 @@ public final class CreeperDiversity implements ModInitializer {
             EGGS.values().forEach(output::accept);
         });
         ServerChunkEvents.CHUNK_LOAD.register(CreeperDiversity::generate);
+        UseBlockCallback.EVENT.register(LogMimicBlock::stripWhileSneaking);
     }
 
     static void generate(net.minecraft.server.level.ServerLevel level,
