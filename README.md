@@ -10,6 +10,8 @@
 
 听见冰壁传来三声「叮」，先拉开距离。浮冰苦力怕点燃引信时，服务端会从五种音高里等概率选择一整段提示音，替代原版嘶嘶声。三声一起变调，联机时同一次引爆使用同一档。爆炸声、伤害、引信计时和其他变种的声音保持原样。引信完全复位后再次点燃会重新抽取，有可能和上次相同。
 
+**音效出处**　提示音改编自[光厂《叮叮叮提醒》编号 62729](https://www.vjbgm.com/sound-effects/detail/62729)。整段分别移调 −6、−3、+1、+3、+6 半音，低音档额外减弱敲击之间的余音。仓库和默认 JAR 只收录五档改编音效，不含原始 MP3 或原调版本。光厂是素材获取平台，原作者及再分发许可尚未核实。详见[音效来源说明](tools/sounds/SOURCE.txt)。
+
 ![普通苦力怕与浮冰苦力怕实机对比](docs/packed-ice.png)
 
 ![露天冰壁上的浮冰拟态](docs/ice-wall.png)
@@ -232,7 +234,7 @@ Windows 下使用 PowerShell 7、Node.js 22.2 或更高版本和 JDK 25。先用
 
 输出位于 `build/libs/`。脚本默认使用 Prism 的 `java-runtime-epsilon`，可通过 `-Prism`、`-Jdk` 和 `-Api` 指定绝对路径。测试使用独立的临时世界，不读取玩家存档。
 
-默认构建使用项目自制的三连提示音。若有自己可用的录音，可在安装了 NumPy 和 SoundFile 的 Python 环境中，运行 `python tools/ice_sounds.py 输入音效.wav build/ice-local`，再运行 `./build.ps1 -Test -IceSounds build/ice-local`。生成的 `-local.jar` 单独使用。不要同时安装两份。脚本将整段按 −6、−3、0、+3、+6 半音生成五个等长的单声道 Ogg Vorbis 文件。请仅分发你有权再分发的音频。
+默认构建包含五档改编音效和 `ICE-SOUND-CREDITS.txt`。若有自己可用的录音，可在安装了 NumPy 和 SoundFile 的 Python 环境中，运行 `python tools/ice_sounds.py 输入音效.wav build/ice-local`，再运行 `./build.ps1 -Test -IceSounds build/ice-local`。生成的 `-local.jar` 单独使用。不要同时安装两份。
 
 自动化测试覆盖模型、刷怪蛋、掉落、距离、遮挡、重复唤醒、实体存读和区块生成。0.4.1 已测试树苗随机生长、骨粉催熟、30 种原木去皮组合，并在单人客户端验证创造分类和原木伏击。0.5.0 增加树叶凋零、含水、剪刀与精准采集、预警取消和自然树冠选址测试，并在单人客户端验证遮挡、雪帽、落地和追击。多人联机、其他模组兼容性和旧存档直接升级尚未实测。
 

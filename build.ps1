@@ -38,9 +38,12 @@ Assert-ExitCode
 node tools/resources.mjs "$work/resources"
 Assert-ExitCode
 $version = (Get-Content -Raw src/main/resources/fabric.mod.json | ConvertFrom-Json).version
-# Default audio is original synthesis. Optional local samples never enter the source tree.
+# Keep the credit with the selected sample set, including in the built JAR.
 $flavor = if ($IceSounds) { '-local' } else { '' }
-if (!$IceSounds) { $IceSounds = "$PSScriptRoot/tools/sounds" }
+if (!$IceSounds) {
+    $IceSounds = "$PSScriptRoot/tools/sounds"
+    Copy-Item -LiteralPath "$IceSounds/SOURCE.txt" -Destination "$work/resources/ICE-SOUND-CREDITS.txt"
+}
 $sounds = "$work/resources/assets/creeperdiversity/sounds"
 New-Item -ItemType Directory -Force -Path $sounds | Out-Null
 foreach ($i in 0..4) {

@@ -1,0 +1,14 @@
+浮冰苦力怕点燃提示音 / Packed ice creeper fuse sounds
+
+素材来源 / Source: 光厂《叮叮叮提醒》 (VJ BGM #62729)
+https://www.vjbgm.com/sound-effects/detail/62729
+
+ice_0.ogg … ice_4.ogg 由同一段三连提示音分别整体移调 −6、−3、+1、+3、+6 半音，
+调整低音档的敲击间隔音量，淡入淡出并转为单声道 Ogg Vorbis。
+原始 MP3 和原调版本均未随包提供。光厂为素材获取平台，原作者和再分发许可未核实。
+
+All five variants shift the complete three-hit recording by −6, −3, +1, +3
+or +6 semitones. Processing includes fades, lower-register envelope shaping
+and mono Vorbis encoding. The original recording and unshifted take are omitted.
+The source platform is credited above. Authorship and redistribution rights
+have not been verified.

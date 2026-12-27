@@ -9,7 +9,8 @@ import numpy as np
 import soundfile as sf
 
 RATE = 44100
-SHIFTS = (-6, -3, 0, 3, 6)
+# Every distributed take is pitch-shifted, including the middle one.
+SHIFTS = (-6, -3, 1, 3, 6)
 
 
 def transpose(x, factor):
