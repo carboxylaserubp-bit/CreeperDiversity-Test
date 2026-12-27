@@ -18,7 +18,7 @@ public final class TreeGeneration {
     public static final ScopedValue<ServerLevel> SAPLING = ScopedValue.newInstance();
     static final int WILD = 200, GROWN = 2000;
 
-    public static void finish(WorldGenLevel world, BoundingBox box, Set<BlockPos> trunks) {
+    public static void finish(WorldGenLevel world, BoundingBox box, Set<BlockPos> trunks, Set<BlockPos> leaves) {
         boolean wild = world instanceof WorldGenRegion;
         if (!wild && (!SAPLING.isBound() || SAPLING.get() != world)) return;
         var level = world.getLevel();
@@ -27,7 +27,39 @@ public final class TreeGeneration {
         long seed = level.getSeed() ^ BlockPos.asLong(box.minX(), box.minY(), box.minZ())
             ^ 0xd5b9a3025ea8741cL ^ (wild ? 0 : level.getGameTime());
         var random = new SplittableRandom(seed);
-        if (random.nextInt(wild ? WILD : GROWN) == 0) place(world, trunks, random);
+        if (random.nextInt(wild ? WILD : GROWN) != 0) return;
+        placeTree(world, trunks, leaves, random);
+    }
+
+    static boolean placeTree(WorldGenLevel world, Set<BlockPos> trunks, Set<BlockPos> leaves, SplittableRandom random) {
+        // One roll and at most one replacement. If the first choice cannot fit, try the other.
+        return random.nextBoolean()
+            ? place(world, trunks, random) || canopy(world, leaves, random)
+            : canopy(world, leaves, random) || place(world, trunks, random);
+    }
+
+    private static boolean canopy(WorldGenLevel world, Set<BlockPos> leaves, SplittableRandom random) {
+        BlockPos chosen = null;
+        BlockState disguise = null;
+        int sites = 0;
+        for (var pos : leaves.stream().sorted().toList()) {
+            var state = world.getBlockState(pos);
+            var mimic = CreeperDiversity.LEAVES.get(state.getBlock());
+            if (mimic == null || state.getValue(LeafMimicBlock.PERSISTENT)
+                    || state.getValue(LeafMimicBlock.WATERLOGGED) || state.getValue(LeafMimicBlock.DISTANCE) >= 7
+                    || !world.getBlockState(pos.below()).isAir() || !world.ensureCanWrite(pos)
+                    || LeafMimicBlock.landing(world, pos) == null || world.getBiome(pos).is(Biomes.DEEP_DARK)) continue;
+            var chunk = world.getChunk(pos);
+            if (!chunk.getAllReferences().isEmpty() || chunk.getAllStarts().values().stream().anyMatch(s -> s.isValid()))
+                continue;
+            if (random.nextInt(++sites) == 0) {
+                chosen = pos;
+                disguise = mimic.withPropertiesOf(state);
+            }
+        }
+        if (chosen == null || !world.setBlock(chosen, disguise, Block.UPDATE_CLIENTS)) return false;
+        if (world instanceof WorldGenRegion) world.scheduleTick(chosen, disguise.getBlock(), MimicBlock.INTERVAL);
+        return true;
     }
 
     static boolean place(WorldGenLevel world, Set<BlockPos> trunks, SplittableRandom random) {

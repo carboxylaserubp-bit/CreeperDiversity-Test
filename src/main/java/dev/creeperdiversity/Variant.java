@@ -20,7 +20,21 @@ public enum Variant {
     MANGROVE(Blocks.MANGROVE_LOG, Blocks.STRIPPED_MANGROVE_LOG),
     CHERRY(Blocks.CHERRY_LOG, Blocks.STRIPPED_CHERRY_LOG),
     PALE_OAK(Blocks.PALE_OAK_LOG, Blocks.STRIPPED_PALE_OAK_LOG),
-    POPLAR(Blocks.POPLAR_LOG, Blocks.STRIPPED_POPLAR_LOG);
+    POPLAR(Blocks.POPLAR_LOG, Blocks.STRIPPED_POPLAR_LOG),
+    OAK_LEAVES(Blocks.OAK_LEAVES, Blocks.AIR, 4),
+    SPRUCE_LEAVES(Blocks.SPRUCE_LEAVES, Blocks.AIR, 4),
+    BIRCH_LEAVES(Blocks.BIRCH_LEAVES, Blocks.AIR, 4),
+    JUNGLE_LEAVES(Blocks.JUNGLE_LEAVES, Blocks.AIR, 4),
+    ACACIA_LEAVES(Blocks.ACACIA_LEAVES, Blocks.AIR, 4),
+    DARK_OAK_LEAVES(Blocks.DARK_OAK_LEAVES, Blocks.AIR, 4),
+    MANGROVE_LEAVES(Blocks.MANGROVE_LEAVES, Blocks.AIR, 4),
+    CHERRY_LEAVES(Blocks.CHERRY_LEAVES, Blocks.AIR, 4),
+    PALE_OAK_LEAVES(Blocks.PALE_OAK_LEAVES, Blocks.AIR, 4),
+    RED_POPLAR_LEAVES(Blocks.RED_POPLAR_LEAVES, Blocks.AIR, 4),
+    ORANGE_POPLAR_LEAVES(Blocks.ORANGE_POPLAR_LEAVES, Blocks.AIR, 4),
+    YELLOW_POPLAR_LEAVES(Blocks.YELLOW_POPLAR_LEAVES, Blocks.AIR, 4),
+    AZALEA_LEAVES(Blocks.AZALEA_LEAVES, Blocks.AIR, 4),
+    FLOWERING_AZALEA_LEAVES(Blocks.FLOWERING_AZALEA_LEAVES, Blocks.AIR, 4);
 
     public final Block material;
     public final Block base;
@@ -30,6 +44,12 @@ public enum Variant {
 
     Variant(Block log, Block stripped) {
         this(log, log, 5, stripped);
+    }
+
+    public boolean isLeaf() { return material instanceof net.minecraft.world.level.block.LeavesBlock; }
+
+    public Block mimic() {
+        return isLeaf() ? CreeperDiversity.LEAVES.get(material) : CreeperDiversity.MIMICS.get(material);
     }
 
     public boolean isLog() { return stripped != null; }

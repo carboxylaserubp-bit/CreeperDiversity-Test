@@ -41,7 +41,20 @@ public final class RockSkins implements ClientModInitializer {
         grass.add(BlockTintSources.grass());
         for (var mimic : CreeperDiversity.MIMICS.values())
             BlockColorRegistry.register(mimic.variant == Variant.GRASS ? grass : tints, mimic);
+        for (var leaf : CreeperDiversity.LEAVES.values()) {
+            var colors = new java.util.ArrayList<>(tints);
+            String name = leaf.variant.id;
+            colors.add(switch (name) {
+                case "oak_leaves", "acacia_leaves", "dark_oak_leaves", "jungle_leaves" -> BlockTintSources.foliage();
+                default -> BlockTintSources.constant(0xff000000 | leafTint(name));
+            });
+            BlockColorRegistry.register(colors, leaf);
+        }
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            for (var leaf : CreeperDiversity.LEAVES.values()) {
+                registerFoliage(client.getTextureManager(), leaf.variant.id, false);
+                registerFoliage(client.getTextureManager(), leaf.variant.id, true);
+            }
             var classic = client.getResourcePackRepository().getPack("programmer_art");
             for (var mimic : CreeperDiversity.MIMICS.values()) {
                 boolean turf = mimic.variant == Variant.GRASS;
@@ -85,10 +98,52 @@ public final class RockSkins implements ClientModInitializer {
             case "spruce_leaves" -> 0x619961;
             case "birch_leaves" -> 0x80a755;
             case "mangrove_leaves" -> 0x92bf49;
-            case "cherry_leaves", "pale_oak_leaves", "red_poplar_leaves",
+            case "cherry_leaves", "pale_oak_leaves", "azalea_leaves", "flowering_azalea_leaves", "red_poplar_leaves",
                  "orange_poplar_leaves", "yellow_poplar_leaves" -> 0xffffff;
             default -> 0x77ab2f;
         };
+    }
+
+    private static void registerFoliage(TextureManager manager, String name, boolean snowy) {
+        var key = snowy ? name + "/snow" : name;
+        var id = CreeperDiversity.id("textures/entity/" + key + ".png");
+        var leaves = blockTexture(name);
+        manager.registerAndLoad(id, new ReloadableTexture(leaves) {
+            @Override
+            public TextureContents loadContents(ResourceManager resources) throws IOException {
+                var pattern = Identifier.withDefaultNamespace("textures/entity/creeper/creeper.png");
+                try (var grain = TextureContents.load(resources, pattern);
+                     var material = TextureContents.load(resources, leaves);
+                     var cap = snowy ? TextureContents.load(resources, blockTexture("snow")) : null) {
+                    return new TextureContents(foliage(material.image(), grain.image(),
+                        snowy ? cap.image() : null, leafTint(name)), null);
+                }
+            }
+        });
+        TEXTURES.put(key, id);
+    }
+
+    // Leaves have cutouts. Fill those pixels with a darker canopy colour before
+    // shading so the mob is solid and its face cannot disappear into holes.
+    static NativeImage foliage(NativeImage material, NativeImage grain, NativeImage snow, int rgb) {
+        int size = Math.min(128, Math.min(material.getWidth(), material.getHeight()));
+        try (var tile = new NativeImage(size, size, false)) {
+            int r = 0, g = 0, b = 0, n = 0;
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+                int c = sample(material, x, y, size, size);
+                if ((c >>> 24) < 128) continue;
+                r += c >> 16 & 255;
+                g += c >> 8 & 255;
+                b += c & 255;
+                n++;
+            }
+            int shade = n == 0 ? 0xff688137 : tint(0xff000000 | (r/n << 16) | (g/n << 8) | b/n, rgb, .66);
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+                int c = sample(material, x, y, size, size);
+                tile.setPixel(x, y, (c >>> 24) < 128 ? shade : tint(c | 0xff000000, rgb, 1));
+            }
+            return compose(tile, grain, snow, snow, 0xffffff, 0xffffff, 1);
+        }
     }
 
     private static void registerLog(TextureManager manager, Identifier bark, String key, String leaf) {
@@ -153,6 +208,8 @@ public final class RockSkins implements ClientModInitializer {
     }
 
     public static Identifier texture(String rock, String crown, int grassColor) {
+        if (rock != null && rock.endsWith("_leaves") && GrassCrown.SNOW.id.equals(crown))
+            return TEXTURES.get(rock + "/snow");
         if (Variant.POPLAR.id.equals(rock)
                 && ("orange_poplar_leaves".equals(crown) || "yellow_poplar_leaves".equals(crown)))
             return TEXTURES.get(rock + "/" + crown);

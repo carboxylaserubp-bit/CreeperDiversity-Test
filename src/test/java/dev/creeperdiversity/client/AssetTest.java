@@ -29,30 +29,42 @@ public final class AssetTest {
         model("mimic");
         model("grass_block_creeper_snow");
         var icons = new java.util.HashSet<Integer>();
-        for (var block : CreeperDiversity.MIMICS.values()) {
-            model(block.variant.id + "_creeper");
-            if (block.variant.isLog()) {
-                model(block.variant.id + "_creeper_x");
-                model(block.variant.id + "_creeper_z");
-                try (var end = image("block/" + block.variant.id + "_top")) {
-                    if (end.getWidth() != 16) throw new AssertionError(block.variant.id);
+        for (var variant : dev.creeperdiversity.Variant.values()) {
+            model(variant.id + "_creeper");
+            if (variant.isLog()) {
+                model(variant.id + "_creeper_x");
+                model(variant.id + "_creeper_z");
+                try (var end = image("block/" + variant.id + "_top")) {
+                    if (end.getWidth() != 16) throw new AssertionError(variant.id);
                 }
             }
-            String egg = "/assets/creeperdiversity/textures/item/" + block.variant.id + "_creeper_spawn_egg.png";
+            String egg = "/assets/creeperdiversity/textures/item/" + variant.id + "_creeper_spawn_egg.png";
             try (var input = AssetTest.class.getResourceAsStream(egg);
                  var image = NativeImage.read(input)) {
                 if (image.getWidth() != 16 || image.getHeight() != 16 || image.getPixel(0,0) != 0
                         || !icons.add(java.util.Arrays.hashCode(image.getPixels()))) throw new AssertionError(egg);
             }
-            boolean grass = block.variant == dev.creeperdiversity.Variant.GRASS;
-            try (var source = image("block/" + (grass ? "dirt" : block.variant.id));
+            if (variant.isLeaf()) {
+                try (var leaves = image("block/" + variant.id);
+                     var pattern = image("entity/creeper/creeper");
+                     var snow = image("block/snow");
+                     var bare = RockSkins.foliage(leaves, pattern, null, RockSkins.leafTint(variant.id));
+                     var cap = RockSkins.foliage(leaves, pattern, snow, RockSkins.leafTint(variant.id))) {
+                    for (int y = 8; y < 16; y++) for (int x = 8; x < 16; x++)
+                        if ((bare.getPixel(x,y) >>> 24) != 255) throw new AssertionError("leaf face hole");
+                    if (cap.getPixel(32,0) != snow.getPixel(0,0)) throw new AssertionError("snow texture");
+                }
+                continue;
+            }
+            boolean grass = variant == dev.creeperdiversity.Variant.GRASS;
+            try (var source = image("block/" + (grass ? "dirt" : variant.id));
                  var pattern = image("entity/creeper/creeper");
                  var lawn = grass ? image("block/grass_block_top") : null;
                  var tuft = grass ? image("block/short_grass") :
-                     block.variant.isLog() ? image("block/" + block.variant.leaves()) : null;
+                     variant.isLog() ? image("block/" + variant.leaves()) : null;
                  var skin = RockSkins.compose(source, pattern, lawn, tuft)) {
                 if (skin.getWidth() != 64 || skin.getHeight() != 32 ||
-                    (skin.getPixel(10, 11) & 0xffffff) >= 0x202020) throw new AssertionError(block.variant.id);
+                    (skin.getPixel(10, 11) & 0xffffff) >= 0x202020) throw new AssertionError(variant.id);
                 if (grass && (skin.getPixel(32,0) >>> 24) != 0) throw new AssertionError("tuft cutout");
             }
         }
@@ -102,9 +114,9 @@ public final class AssetTest {
                 net.minecraft.client.model.geom.builders.CubeDeformation.NONE).bakeRoot());
         var state = new net.minecraft.client.renderer.entity.state.CreeperRenderState();
         var data = (net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState) state;
-        for (var style : new String[]{"grass_block", "snow", "oak_log", "stone", "poplar_log", "snow", "", "grass_block"}) {
-            boolean snow = style.equals("snow");
-            var id = snow ? "grass_block" : style;
+        for (var style : new String[]{"grass_block", "snow", "oak_log", "stone", "poplar_log", "snow", "leaf_snow", "oak_leaves", "", "grass_block"}) {
+            boolean snow = style.equals("snow") || style.equals("leaf_snow");
+            var id = style.equals("leaf_snow") ? "oak_leaves" : snow ? "grass_block" : style;
             data.setData(RockSkins.ROCK, id);
             data.setData(RockSkins.CROWN, snow ? "snow" : "");
             model.setupAnim(state);
@@ -117,6 +129,6 @@ public final class AssetTest {
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 21 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 35 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

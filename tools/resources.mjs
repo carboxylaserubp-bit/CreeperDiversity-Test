@@ -17,7 +17,21 @@ const rocks = {
   mangrove_log: "红树原木",
   cherry_log: "樱花原木",
   pale_oak_log: "苍白橡木原木",
-  poplar_log: "杨木原木"
+  poplar_log: "杨木原木",
+  oak_leaves: "橡树叶",
+  spruce_leaves: "云杉树叶",
+  birch_leaves: "白桦树叶",
+  jungle_leaves: "丛林树叶",
+  acacia_leaves: "金合欢树叶",
+  dark_oak_leaves: "深色橡树叶",
+  mangrove_leaves: "红树叶",
+  cherry_leaves: "樱花树叶",
+  pale_oak_leaves: "苍白橡树叶",
+  red_poplar_leaves: "红色杨树叶",
+  orange_poplar_leaves: "橙色杨树叶",
+  yellow_poplar_leaves: "黄色杨树叶",
+  azalea_leaves: "杜鹃树叶",
+  flowering_azalea_leaves: "盛开的杜鹃树叶"
 };
 const ns = "creeperdiversity";
 const output = (path, obj) => {
@@ -47,7 +61,9 @@ for (const [row, pixels] of pattern.entries()) {
 const names = {zh_cn: {}, en_us: {}};
 names.zh_cn["itemGroup.creeperdiversity.variants"] = "苦力怕变种";
 names.en_us["itemGroup.creeperdiversity.variants"] = "Creeper Diversity";
-const values = [], logs = [];
+const values = [], logs = [], leaves = [];
+const leafColors = {spruce_leaves: 0x619961, birch_leaves: 0x80a755, mangrove_leaves: 0x92bf49,
+  oak_leaves: 0x48b518, acacia_leaves: 0x48b518, jungle_leaves: 0x48b518, dark_oak_leaves: 0x48b518};
 const sides = ["north","east","south","west"];
 const faces = Object.fromEntries([...sides,"up","down"].map(face =>
   [face, {texture: "#" + face, cullface: face}]));
@@ -66,7 +82,27 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const down = sand ? side + "_bottom" : up;
   const grass = rock === "grass_block";
   const log = rock.endsWith("_log");
-  if (log) {
+  const leaf = rock.endsWith("_leaves");
+  if (leaf) {
+    leaves.push(ns + ":" + id);
+    const canopy = Object.fromEntries(Object.entries(faces).map(([name, face]) =>
+      [name, {...face, texture: "#side", tintindex: tints.length}]));
+    const underside = mask.map(({from, to, faces}) => ({
+      from: [from[0], -.025, 16 - to[1]], to: [to[0], 0, 16 - from[1]],
+      faces: {down: {texture: "#mark", cullface: "down", tintindex: faces.north.tintindex}}
+    }));
+    asset("models/block/" + id, {
+      parent: "minecraft:block/block", textures: {particle: side, side, mark: "minecraft:block/gray_concrete"},
+      elements: [{from: [0,0,0], to: [16,16,16], faces: canopy}, ...underside]
+    });
+    // Show the mark on the inventory-facing side so it cannot be mistaken for ordinary foliage.
+    const iconMask = mask.map(m => ({...m, faces:{north:{...m.faces.north, texture:"#mark"}}}));
+    asset("models/item/" + id, {
+      parent: "minecraft:block/block", textures: {particle: side, side, mark: "minecraft:block/gray_concrete"},
+      elements: [{from: [0,0,0], to: [16,16,16], faces: canopy}, ...iconMask]
+    });
+    asset("blockstates/" + id, {variants: {"": {model}}});
+  } else if (log) {
     logs.push(ns + ":" + id);
     const end = side + "_top";
     asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up: end, down: end}});
@@ -113,9 +149,9 @@ for (const [rock, zh] of Object.entries(rocks)) {
     }
     asset("blockstates/" + id, {variants});
   } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
-  if (!log && !grass) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
+  if (!log && !grass && !leaf) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
-  asset("items/" + id, {model: {type: "minecraft:model", model, tints: grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
+  asset("items/" + id, {model: {type: "minecraft:model", model: leaf ? ns + ":item/" + id : model, tints: leaf ? [...tints, {type:"minecraft:constant",value:0xff000000 | (leafColors[rock] ?? 0xffffff)}] : grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
   const key = "block." + ns + "." + id;
   names.zh_cn[key] = zh + "苦力怕方块";
   names.en_us[key] = rock.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) + " Creeper Block";
@@ -129,7 +165,7 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const png = join(root, "assets", ns, "textures/item", eggId + ".png");
   mkdirSync(dirname(png), {recursive: true});
   writeFileSync(png, egg(rock));
-  if (!grass && !log) values.push(ns + ":" + id);
+  if (!grass && !log && !leaf) values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});
@@ -139,4 +175,8 @@ for (const tag of ["mineable/shovel", "supports_vegetation"]) {
 for (const tag of ["mineable/axe", "prevents_nearby_leaf_decay", "blocks_motion_no_leaves"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false,
     values: tag === "blocks_motion_no_leaves" ? [...logs, ns + ":grass_block_creeper"] : logs});
+}
+assert.equal(leaves.length, 14);
+for (const tag of ["leaves", "mineable/hoe"]) {
+  output("data/minecraft/tags/block/" + tag, {replace: false, values: leaves});
 }

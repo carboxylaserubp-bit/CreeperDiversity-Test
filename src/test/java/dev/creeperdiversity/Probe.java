@@ -41,7 +41,7 @@ public final class Probe {
             .getMethod("postFreeze").invoke(null);
         Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
         dev.creeperdiversity.client.AssetTest.run();
-        check(CreeperDiversity.MIMICS.size() == 21, "registry");
+        check(CreeperDiversity.MIMICS.size() == 21 && CreeperDiversity.LEAVES.size() == 14, "registry");
         var stone = CreeperDiversity.MIMICS.get(Blocks.STONE);
         check(stone.triggers(GameType.SURVIVAL, 36) && stone.triggers(GameType.CREATIVE, 0)
             && !stone.triggers(GameType.SURVIVAL, 36.01)
@@ -57,6 +57,7 @@ public final class Probe {
         init.invoke(server);
         eggs(server.overworld());
         survey(server.overworld());
+        canopySurvey(server.overworld());
         saplings(server.overworld());
         exercise(server.overworld());
         snow(server.overworld());
@@ -91,27 +92,27 @@ public final class Probe {
         var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
             level.enabledFeatures(), true, level.registryAccess()));
-        check(tab.getDisplayItems().size() == 42, "creative tab");
+        check(tab.getDisplayItems().size() == 70, "creative tab");
         check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
             == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
         var pos = new BlockPos(8, 160, 8);
         level.getChunkAt(pos);
-        for (var entry : CreeperDiversity.EGGS.entrySet()) {
-            var stack = new ItemStack(entry.getValue());
-            var mimic = CreeperDiversity.MIMICS.get(entry.getKey());
-            check(tab.contains(stack) && tab.contains(new ItemStack(mimic)), "tab entry " + mimic.variant.id);
+        for (var variant : Variant.values()) {
+            var stack = new ItemStack(CreeperDiversity.EGGS.get(variant.material));
+            var mimic = variant.mimic();
+            check(tab.contains(stack) && tab.contains(new ItemStack(mimic)), "tab entry " + variant.id);
             var type = net.minecraft.world.item.SpawnEggItem.getType(stack);
             check(type == EntityTypes.CREEPER, "egg type");
             var mob = type.spawn(level, stack, null, pos, net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE, false, false);
-            check(mob != null && mimic.variant.id.equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN)),
-                "egg attachment " + mimic.variant.id);
-            if (mimic.variant == Variant.GRASS) check(GrassCrown.SHORT_GRASS.id.equals(
+            check(mob != null && variant.id.equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN)),
+                "egg attachment " + variant.id);
+            if (variant == Variant.GRASS) check(GrassCrown.SHORT_GRASS.id.equals(
                 ((AttachmentTarget) mob).getAttached(CreeperDiversity.CROWN))
                 && Integer.valueOf(GrassCrown.DEFAULT_COLOR).equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.GRASS_COLOR)),
                 "egg default crown");
             mob.discard();
         }
-        System.out.println("PASS 42 creative entries, 21 egg spawns and vanilla lookup");
+        System.out.println("PASS 70 creative entries, 35 egg spawns and vanilla lookup");
     }
 
     private static void survey(ServerLevel level) {
@@ -148,6 +149,23 @@ public final class Probe {
         check(found[0] > 0 && found[1] > 0 && found[2] == found[0], "walkable natural caves");
         System.out.println("SURVEY seed " + level.getSeed() + " 144 chunks, total " + found[0]
             + ", covered " + found[1] + ", walkable " + found[2] + ", grass " + found[3] + ", trees " + found[4] + ", refs " + refs + ", starts " + starts);
+    }
+
+    private static void canopySurvey(ServerLevel level) {
+        int[] found = {0}, clear = {0};
+        for (int x = -12; x < 12; x++) for (int z = -12; z < 12; z++) {
+            var chunk = level.getChunk(x,z);
+            chunk.findBlocks(s -> s.getBlock() instanceof LeafMimicBlock, (pos, state) -> {
+                check(!state.getValue(LeafMimicBlock.PERSISTENT) && !state.getValue(LeafMimicBlock.WATERLOGGED)
+                    && chunk.getBlockTicks().hasScheduledTick(pos, state.getBlock()), "wild canopy tick and properties");
+                var landing = LeafMimicBlock.landing(chunk, pos);
+                if (landing != null) clear[0]++;
+                System.out.println("CANOPY " + pos + " " + state + " ground " + landing);
+                found[0]++;
+            });
+        }
+        check(clear[0] > 0, "at least one natural canopy with a clear landing in fixed-seed forest");
+        System.out.println("SURVEY natural canopy " + found[0] + " in 576 chunks, clear " + clear[0]);
     }
 
     private static void snow(ServerLevel level) {
@@ -207,6 +225,11 @@ public final class Probe {
             @Override public GameType gameMode() { return mode == null ? GameType.SURVIVAL : mode; }
         }
         var visitor = new Visitor();
+        visitor.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(),
+            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND), visitor,
+            net.minecraft.server.network.CommonListenerCookie.createInitial(visitor.getGameProfile(), false)) {
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+        };
         var top = new BlockPos(8, 128, 8);
         var block = CreeperDiversity.MIMICS.get(Blocks.STONE);
         var state = block.defaultBlockState();
@@ -217,6 +240,7 @@ public final class Probe {
         check(level.getBlockState(top) == state, "no player");
         level.players().add(visitor);
         try {
+            leaves(level, visitor);
             logs(level, visitor);
             visitor.setPos(8.5, 128.5, 2.49);
             tick.run();
@@ -297,6 +321,97 @@ public final class Probe {
         System.out.println("PASS random tick sapling growth and bonemeal");
     }
 
+    private static void leaves(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
+        var pos = new BlockPos(8, 175, 8);
+        var floor = pos.below(5);
+        var silk = new ItemStack(Items.DIAMOND_HOE);
+        silk.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+            .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+        for (var mimic : CreeperDiversity.LEAVES.values()) {
+            var state = mimic.defaultBlockState().setValue(LeafMimicBlock.PERSISTENT, true);
+            check(state.is(BlockTags.LEAVES) && state.is(BlockTags.MINEABLE_WITH_HOE), "leaf tags");
+            for (var stack : new ItemStack[]{silk, new ItemStack(Items.SHEARS)}) {
+                var drops = Block.getDrops(state, level, pos, null, null, stack);
+                check(drops.size() == 1 && drops.getFirst().is(mimic.variant.material.asItem()), "leaf loot " + mimic.variant);
+            }
+        }
+        var oak = CreeperDiversity.LEAVES.get(Blocks.OAK_LEAVES);
+        var state = oak.defaultBlockState().setValue(LeafMimicBlock.PERSISTENT, true);
+        var triggered = net.minecraft.world.level.block.state.properties.BlockStateProperties.TRIGGERED;
+        var dirt = Blocks.DIRT.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
+        level.setBlockAndUpdate(floor, Blocks.LAVA.defaultBlockState());
+        check(LeafMimicBlock.landing(level,pos) == null, "lava");
+        level.setBlockAndUpdate(floor, air);
+        check(LeafMimicBlock.landing(level,pos) == null, "deep pit");
+        level.setBlockAndUpdate(floor, dirt);
+        var natural = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeafMimicBlock.DISTANCE, 1);
+        var random = new java.util.SplittableRandom(17);
+        var leaves = java.util.Set.of(pos);
+        for (var rejected : new net.minecraft.world.level.block.state.BlockState[]{
+                natural.setValue(LeafMimicBlock.PERSISTENT, true), natural.setValue(LeafMimicBlock.WATERLOGGED, true)}) {
+            level.setBlockAndUpdate(pos, rejected);
+            check(!TreeGeneration.placeTree(level, java.util.Set.of(), leaves, random), "skip wet or persistent leaves");
+        }
+        var trunk = pos.east(2).below(4);
+        var wood = java.util.Set.of(trunk, trunk.above());
+        level.setBlockAndUpdate(trunk.below(), dirt);
+        level.setBlockAndUpdate(trunk.below().north(), dirt);
+        for (int i = 0; i < 8; i++) {
+            for (var p : wood) level.setBlockAndUpdate(p, Blocks.OAK_LOG.defaultBlockState());
+            level.setBlockAndUpdate(pos, natural);
+            check(TreeGeneration.placeTree(level, wood, leaves, random), "shared tree placement");
+            check(level.getBlockState(pos).is(oak) ^ (level.getBlockState(trunk.above()).getBlock() instanceof LogMimicBlock),
+                "only one mimic per tree");
+        }
+        // Clear the test trunk before placing the visitor in its former position.
+        for (var p : wood) level.setBlockAndUpdate(p, air);
+        level.setBlockAndUpdate(pos, natural);
+        level.setBlockAndUpdate(pos.east(), Blocks.OAK_LOG.defaultBlockState());
+        check(TreeGeneration.placeTree(level, java.util.Set.of(), leaves, random), "canopy placement");
+        check(level.getBlockState(pos).getValue(LeafMimicBlock.DISTANCE) == 1, "preserve leaf distance");
+        level.setBlockAndUpdate(pos.east(), air);
+        oak.tick(level.getBlockState(pos), level, pos, level.getRandom());
+        var decaying = level.getBlockState(pos);
+        check(decaying.isRandomlyTicking() && decaying.getValue(LeafMimicBlock.DISTANCE) == 7, "leaf distance after log loss");
+        decaying.randomTick(level, pos, level.getRandom());
+        check(level.getBlockState(pos).isAir(), "natural decay");
+        visitor.setPos(10.5,171,8.5);
+        level.setBlockAndUpdate(pos, state.setValue(LeafMimicBlock.WATERLOGGED, true));
+        Runnable tick = () -> oak.tick(level.getBlockState(pos), level, pos, level.getRandom());
+        tick.run();
+        check(!level.getBlockState(pos).getFluidState().isEmpty() && !level.getBlockState(pos).getValue(triggered), "waterlogged");
+        level.setBlockAndUpdate(pos, state);
+        level.setBlockAndUpdate(pos.above(), Blocks.SNOW.defaultBlockState());
+        visitor.setPos(12.51,171,8.5);
+        tick.run();
+        check(!level.getBlockState(pos).getValue(triggered), "outside canopy");
+        visitor.setPos(12.5,171,8.5);
+        tick.run();
+        check(level.getBlockState(pos).getValue(triggered), "warning at 4");
+        visitor.setPos(14,171,8.5);
+        tick.run();
+        check(!level.getBlockState(pos).getValue(triggered), "leave during warning");
+        visitor.setPos(10.5,171,8.5);
+        tick.run();
+        level.setBlockAndUpdate(pos.below(), Blocks.GLASS.defaultBlockState());
+        tick.run();
+        check(!level.getBlockState(pos).getValue(triggered), "cancel if obstructed");
+        level.setBlockAndUpdate(pos.below(), air);
+        tick.run();
+        tick.run();
+        var mobs = level.getEntities(EntityTypes.CREEPER, new AABB(pos).inflate(3), e -> e.isAlive());
+        check(level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
+            && level.getBlockState(floor) == dirt && mobs.size() == 1, "one-block drop");
+        var mob = mobs.getFirst();
+        check("oak_leaves".equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN))
+            && "snow".equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.CROWN)), "snowy canopy skin");
+        mob.causeFallDamage(4.0, 1, level.damageSources().fall());
+        check(mob.getSwelling(1) > 0 && mob.getSwelling(1) < .5f, "vanilla fall fuse");
+        mob.discard();
+        System.out.println("PASS canopy, shears, silk touch, decay, water, warning, cancellation, drop and fuse");
+    }
+
     private static void logs(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
         var top = new BlockPos(5, 155, 5);
         var base = top.below();
@@ -314,7 +429,7 @@ public final class Probe {
         level.setBlockAndUpdate(base, log);
         check(!oak.matchesBase(oak.defaultBlockState(), log.setValue(axis, Direction.Axis.Z)), "wrong axis");
         var box = new net.minecraft.world.level.levelgen.structure.BoundingBox(base);
-        TreeGeneration.finish(level, box, blocks);
+        TreeGeneration.finish(level, box, blocks, java.util.Set.of());
         check(level.getBlockState(top) == log, "unscoped placements excluded");
         check(TreeGeneration.place(level, blocks, random), "tree placement");
         check(level.getBlockState(top) == oak.defaultBlockState() && level.getBlockState(base) == log

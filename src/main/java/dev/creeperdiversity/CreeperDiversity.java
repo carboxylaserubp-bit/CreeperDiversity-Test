@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class CreeperDiversity implements ModInitializer {
     public static final String ID = "creeperdiversity";
     public static final Map<Block, MimicBlock> MIMICS = new LinkedHashMap<>();
+    public static final Map<Block, LeafMimicBlock> LEAVES = new LinkedHashMap<>();
     static final Map<Block, SpawnEggItem> EGGS = new LinkedHashMap<>();
     static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("variants"));
     // Keep the 0.2.x attachment key for saved entities and eggs.
@@ -50,20 +51,27 @@ public final class CreeperDiversity implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        var fire = net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance();
         for (var variant : Variant.values()) {
             Block rock = variant.material;
             String name = variant.id;
             var key = ResourceKey.create(Registries.BLOCK, id(name + "_creeper"));
             var properties = BlockBehaviour.Properties.ofFullCopy(rock)
                 .overrideLootTable(rock.getLootTable()).setId(key);
-            MimicBlock block = switch (variant) {
-                case GRASS -> new GrassMimicBlock(properties);
-                default -> variant.isLog() ? new LogMimicBlock(properties, variant) : new MimicBlock(properties, variant);
-            };
+            Block block;
+            if (variant.isLeaf()) {
+                var leaf = new LeafMimicBlock(properties, variant);
+                LEAVES.put(rock, leaf);
+                block = leaf;
+            } else {
+                MimicBlock mimic = variant.isLog() ? new LogMimicBlock(properties, variant)
+                    : variant == Variant.GRASS ? new GrassMimicBlock(properties) : new MimicBlock(properties, variant);
+                MIMICS.put(rock, mimic);
+                block = mimic;
+            }
             Registry.register(BuiltInRegistries.BLOCK, key, block);
-            if (variant.isLog()) net.fabricmc.fabric.api.registry.FlammableBlockRegistry
-                .getDefaultInstance().add(block, 5, 5);
-            MIMICS.put(rock, block);
+            if (variant.isLog()) fire.add(block, 5, 5);
+            if (variant.isLeaf()) fire.add(block, 30, 60);
             var itemKey = ResourceKey.create(Registries.ITEM, id(name + "_creeper"));
             Registry.register(BuiltInRegistries.ITEM, itemKey,
                 new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
@@ -89,6 +97,7 @@ public final class CreeperDiversity implements ModInitializer {
             .icon(() -> new ItemStack(EGGS.get(Blocks.STONE))).build());
         CreativeModeTabEvents.modifyOutputEvent(TAB).register(output -> {
             MIMICS.values().forEach(output::accept);
+            LEAVES.values().forEach(output::accept);
             EGGS.values().forEach(output::accept);
         });
         ServerChunkEvents.CHUNK_LOAD.register(CreeperDiversity::generate);

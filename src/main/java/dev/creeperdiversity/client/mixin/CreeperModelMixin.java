@@ -45,7 +45,8 @@ abstract class CreeperModelMixin {
         if (!head.hasChild("cd_grass_0")) return;
         String skin = ((FabricRenderState) state).getData(RockSkins.ROCK);
         boolean grass = Variant.GRASS.id.equals(skin);
-        boolean snowy = grass && GrassCrown.SNOW.id.equals(((FabricRenderState) state).getData(RockSkins.CROWN));
+        boolean snowy = (grass || (skin != null && skin.endsWith("_leaves")))
+            && GrassCrown.SNOW.id.equals(((FabricRenderState) state).getData(RockSkins.CROWN));
         head.getChild("cd_snow").visible = snowy;
         boolean show = grass && !snowy;
         head.getChild("cd_leaves").visible = skin != null && skin.endsWith("_log");
