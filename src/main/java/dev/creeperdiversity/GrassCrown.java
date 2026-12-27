@@ -4,6 +4,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.GrassColor;
+import net.minecraft.world.level.biome.Biome;
 
 /**
  * Plants or snow carried on top of a grass creeper's head. The crown is
@@ -61,8 +63,18 @@ public enum GrassCrown {
     }
 
     public static int grassColor(ServerLevel level, BlockPos pos) {
-        int color = level.getBiome(pos).value().getGrassColor(pos.getX() + .5, pos.getZ() + .5) & 0xffffff;
-        // A headless server can have an uninitialized client colormap.
+        return grassColor(level.getBiome(pos).value(), pos);
+    }
+
+    static int grassColor(Biome biome, BlockPos pos) {
+        double x = pos.getX() + .5, z = pos.getZ() + .5;
+        int color = biome.getGrassColor(x, z) & 0xffffff;
+        // A dedicated server never loads the client colormap, so every lookup is 0.
+        // Biome modifiers then hide that 0 (dark forests turn almost black), so
+        // apply them to the default colour instead.
+        var effects = biome.getSpecialEffects();
+        if (GrassColor.getDefaultColor() == 0 && effects.grassColorOverride().isEmpty())
+            color = effects.grassColorModifier().modifyColor(x, z, DEFAULT_COLOR) & 0xffffff;
         return color == 0 || color == 0xff00ff ? DEFAULT_COLOR : color;
     }
 

@@ -97,6 +97,19 @@ public final class AssetTest {
             if (java.util.Arrays.equals(dry.getPixels(), lush.getPixels()) || GrassCrown.SHORT_GRASS.color(0xbfb755) != 0xbfb755
                     || GrassCrown.PINK_TULIP.color(0xbfb755) != 0xffffff) throw new AssertionError("biome grass tint");
         }
+        try (var gray = new NativeImage(16, 16, true); var pattern = new NativeImage(64, 32, true);
+             var still = new NativeImage(16, 16, true); var animated = new NativeImage(16, 64, true)) {
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 16; x++) {
+                int color = 0xff000000 | x * 16 << 16 | y * 4 << 8;
+                animated.setPixel(x, y, color);
+                if (y < 16) still.setPixel(x, y, color);
+            }
+            try (var expected = RockSkins.compose(gray, pattern, null, still);
+                 var actual = RockSkins.compose(gray, pattern, null, animated)) {
+                if (!java.util.Arrays.equals(expected.getPixels(), actual.getPixels()))
+                    throw new AssertionError("animated crown must use its first frame");
+            }
+        }
         var tones = new java.util.HashSet<Integer>();
         try (var gray = new NativeImage(16, 16, true); var pattern = new NativeImage(64, 32, true)) {
             for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) gray.setPixel(x, y, 0xff808080);
