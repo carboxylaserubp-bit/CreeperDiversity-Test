@@ -3,6 +3,7 @@ package dev.creeperdiversity.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.color.block.BlockColors;
 import dev.creeperdiversity.CreeperDiversity;
+import dev.creeperdiversity.GrassCrown;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.client.resources.model.cuboid.CuboidModel;
@@ -46,6 +47,35 @@ public final class AssetTest {
                 if (grass && (skin.getPixel(32,0) >>> 24) != 0) throw new AssertionError("tuft cutout");
             }
         }
+        var crowns = new java.util.HashSet<Integer>();
+        for (var crown : GrassCrown.values()) {
+            try (var source = image("block/dirt");
+                 var pattern = image("entity/creeper/creeper");
+                 var lawn = image("block/grass_block_top");
+                 var leaf = image("block/" + crown.id);
+                 var skin = RockSkins.compose(source, pattern, lawn, leaf, GrassCrown.DEFAULT_COLOR,
+                     crown.color(GrassCrown.DEFAULT_COLOR), crown.gain)) {
+                if (skin.getWidth() != 64 || skin.getHeight() != 32) throw new AssertionError(crown.id);
+                boolean pixels = false;
+                for (int y = 0; y < 16; y++) for (int x = 32; x < 48; x++) {
+                    int actual = skin.getPixel(x, y);
+                    pixels |= (actual >>> 24) != 0;
+                    if (!crown.followsGrassColor && (leaf.getPixel(x - 32, y) >>> 24) != 0
+                            && actual != leaf.getPixel(x - 32, y)) throw new AssertionError("coloured crown " + crown.id);
+                }
+                if (!pixels || !crowns.add(java.util.Arrays.hashCode(skin.getPixels())))
+                    throw new AssertionError("crown pixels " + crown.id);
+            }
+        }
+        if (crowns.size() != GrassCrown.values().length || GrassCrown.byId(null) != GrassCrown.SHORT_GRASS
+                || GrassCrown.byId("not_a_plant") != GrassCrown.SHORT_GRASS) throw new AssertionError("crown registry");
+        try (var source = image("block/dirt"); var pattern = image("entity/creeper/creeper");
+             var lawn = image("block/grass_block_top"); var grass = image("block/short_grass");
+             var dry = RockSkins.compose(source, pattern, lawn, grass, 0xbfb755, 0xbfb755, 1.05);
+             var lush = RockSkins.compose(source, pattern, lawn, grass, 0x59c93c, 0x59c93c, 1.05)) {
+            if (java.util.Arrays.equals(dry.getPixels(), lush.getPixels()) || GrassCrown.SHORT_GRASS.color(0xbfb755) != 0xbfb755
+                    || GrassCrown.PINK_TULIP.color(0xbfb755) != 0xffffff) throw new AssertionError("biome grass tint");
+        }
         var tones = new java.util.HashSet<Integer>();
         try (var gray = new NativeImage(16, 16, true); var pattern = new NativeImage(64, 32, true)) {
             for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) gray.setPixel(x, y, 0xff808080);
@@ -70,6 +100,6 @@ public final class AssetTest {
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 11 distinct egg icons and six-tone skins");
+        System.out.println("PASS block models, 11 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

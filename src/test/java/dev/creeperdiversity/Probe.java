@@ -48,6 +48,7 @@ public final class Probe {
             && !stone.triggers(GameType.ADVENTURE, 0)
             && !stone.triggers(GameType.SPECTATOR, 0), "range and modes");
         System.out.println("PASS registry, renderer mixin, modes and radius");
+        crowns();
         var access = LevelStorageSource.createDefault(Path.of("worlds")).createAccess("probe");
         var server = GameTestServer.create(Thread.currentThread(), access,
             ServerPacksSource.createPackRepository(access), Optional.empty(), false, 1);
@@ -60,6 +61,28 @@ public final class Probe {
         proximity(server.overworld());
         generation(server.overworld());
         System.out.println("PASS CreeperDiversity");
+    }
+
+    private static void crowns() {
+        check(GrassCrown.byId("fern") == GrassCrown.FERN && GrassCrown.byId(null) == GrassCrown.SHORT_GRASS,
+            "crown id fallback");
+        for (String biome : new String[]{"old_growth_pine_taiga", "bamboo_jungle", "meadow", "flower_forest",
+            "savanna_plateau", "mangrove_swamp", "cherry_grove", "pale_garden", "plains", "dark_forest"}) {
+            var allowed = GrassCrown.choicesFor(biome);
+            for (long seed = 0; seed < 128; seed++) {
+                var picked = GrassCrown.pick(biome, net.minecraft.util.RandomSource.create(seed));
+                check(allowed.contains(picked), "biome pool " + biome + " -> " + picked.id);
+            }
+        }
+        check(GrassCrown.choicesFor("deep_dark").equals(java.util.List.of(GrassCrown.SHORT_GRASS))
+            && GrassCrown.pick("unknown:biome", net.minecraft.util.RandomSource.create(1)) == GrassCrown.SHORT_GRASS,
+            "crown default");
+        var seen = new java.util.HashSet<GrassCrown>();
+        for (long seed = 0; seed < 128; seed++)
+            seen.add(GrassCrown.pick("flower_forest", net.minecraft.util.RandomSource.create(seed)));
+        check(seen.size() >= 8 && seen.contains(GrassCrown.RED_TULIP) && seen.contains(GrassCrown.LILY_OF_THE_VALLEY),
+            "flower forest variety");
+        System.out.println("PASS grass crowns: " + GrassCrown.values().length + " plants, biome pools, legacy fallback");
     }
 
     private static void eggs(ServerLevel level) {
@@ -80,6 +103,10 @@ public final class Probe {
             var mob = type.spawn(level, stack, null, pos, net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE, false, false);
             check(mob != null && mimic.variant.id.equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN)),
                 "egg attachment " + mimic.variant.id);
+            if (mimic.variant == Variant.GRASS) check(GrassCrown.SHORT_GRASS.id.equals(
+                ((AttachmentTarget) mob).getAttached(CreeperDiversity.CROWN))
+                && Integer.valueOf(GrassCrown.DEFAULT_COLOR).equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.GRASS_COLOR)),
+                "egg default crown");
             mob.discard();
         }
         System.out.println("PASS 22 creative entries, 11 egg spawns and vanilla lookup");
@@ -302,12 +329,24 @@ public final class Probe {
             var entity = entities.getFirst();
             check(entity.getDeltaMovement().z < 0, "step toward open side");
             check(mimic.variant.id.equals(((AttachmentTarget) entity).getAttached(CreeperDiversity.SKIN)), "skin");
+            String crown = ((AttachmentTarget) entity).getAttached(CreeperDiversity.CROWN);
+            Integer grassColor = ((AttachmentTarget) entity).getAttached(CreeperDiversity.GRASS_COLOR);
+            if (mimic.variant == Variant.GRASS) {
+                String biome = level.getBiome(base).unwrapKey().map(key -> key.identifier().getPath()).orElse("");
+                check(crown != null && GrassCrown.choicesFor(biome).contains(GrassCrown.byId(crown)),
+                    "biome crown " + biome + " -> " + crown);
+                check(Integer.valueOf(GrassCrown.grassColor(level, base)).equals(grassColor),
+                    "biome grass colour " + biome + " -> " + grassColor);
+            } else check(crown == null, "only grass wears a crown");
             var reporter = net.minecraft.util.ProblemReporter.DISCARDING;
             var saved = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
             entity.saveWithoutId(saved);
             var copy = EntityTypes.CREEPER.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
             copy.load(net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(), saved.buildResult()));
             check(mimic.variant.id.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.SKIN)), "saved skin");
+            if (mimic.variant == Variant.GRASS)
+                check(crown.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.CROWN))
+                    && grassColor.equals(((AttachmentTarget) copy).getAttached(CreeperDiversity.GRASS_COLOR)), "saved crown");
             entity.discard();
             System.out.println("PASS " + mimic.variant.id + " -> " + loot);
         }

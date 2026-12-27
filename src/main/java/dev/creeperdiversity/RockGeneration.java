@@ -11,7 +11,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 final class RockGeneration {
-    static final int CHANCE_DENOMINATOR = 3;
+    // Rock ambushes are the common encounter. Keep them uncommon enough that a
+    // cave trip does not turn into a chain of unavoidable explosions; grass
+    // keeps its own, rarer surface roll in GrassGeneration.
+    static final int CHANCE_DENOMINATOR = 8;
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private record Site(BlockPos top, BlockState state) {}
 
