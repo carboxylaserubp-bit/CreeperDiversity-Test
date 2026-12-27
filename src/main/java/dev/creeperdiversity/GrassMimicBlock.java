@@ -5,12 +5,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.SNOWY;
@@ -39,14 +37,5 @@ final class GrassMimicBlock extends MimicBlock {
                                      BlockState neighbor, RandomSource random) {
         if (side == Direction.UP) return state.setValue(SNOWY, neighbor.is(BlockTags.SNOW));
         return super.updateShape(state, level, ticks, pos, side, neighborPos, neighbor, random);
-    }
-
-    @Override
-    boolean hasExit(BlockGetter world, BlockPos top, Direction side) {
-        var front = top.relative(side);
-        if (!world.getBlockState(front).isAir()) return false;
-        var feet = world.getBlockState(front.below());
-        // A single snow layer has an empty collision shape. Leave it in place.
-        return feet.isAir() || (feet.is(Blocks.SNOW) && feet.getValue(SnowLayerBlock.LAYERS) == 1);
     }
 }

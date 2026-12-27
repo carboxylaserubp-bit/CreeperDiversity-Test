@@ -23,9 +23,32 @@ public final class AssetTest {
         }
     }
 
+    private static void verifyIceAudio() throws Exception {
+        var files = new java.util.HashSet<Integer>();
+        String root = "/assets/creeperdiversity/";
+        try (var manifest = AssetTest.class.getResourceAsStream(root + "sounds.json")) {
+            var sounds = com.google.gson.JsonParser.parseString(new String(manifest.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            for (int i = 0; i < 5; i++) {
+                var event = sounds.getAsJsonObject("entity.packed_ice_creeper.prime_" + i);
+                var choices = event.getAsJsonArray("sounds");
+                if (choices.size() != 1 || !choices.get(0).getAsString().equals("creeperdiversity:ice_" + i))
+                    throw new AssertionError("wrong ice clip " + i);
+                try (var handle = AssetTest.class.getResourceAsStream(root + "sounds/ice_" + i + ".ogg")) {
+                    var data = handle.readAllBytes();
+                    var header = new String(data, 0, 64, StandardCharsets.ISO_8859_1);
+                    int offset = header.indexOf("vorbis");
+                    if (!header.startsWith("OggS") || offset < 0 || data[offset + 10] != 1
+                            || !files.add(java.util.Arrays.hashCode(data))) throw new AssertionError("expected distinct mono Vorbis " + i);
+                }
+            }
+        }
+        System.out.println("PASS five distinct mono Vorbis samples and sound event mappings");
+    }
+
     public static void run() throws Exception {
         new RockSkins().onInitializeClient();
         BlockColors.createDefault();
+        verifyIceAudio();
         model("mimic");
         model("grass_block_creeper_snow");
         var icons = new java.util.HashSet<Integer>();
@@ -159,6 +182,6 @@ public final class AssetTest {
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 36 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 37 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

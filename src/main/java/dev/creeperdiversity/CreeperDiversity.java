@@ -54,6 +54,7 @@ public final class CreeperDiversity implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        IceSounds.register();
         var fire = net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance();
         for (var variant : Variant.values()) {
             Block rock = variant.material;
@@ -118,5 +119,6 @@ public final class CreeperDiversity implements ModInitializer {
         if (!chunk.getAllReferences().isEmpty() || chunk.getAllStarts().values().stream().anyMatch(s -> s.isValid())) return;
         RockGeneration.generate(level, chunk);
         GrassGeneration.generate(level, chunk);
+        IceGeneration.generate(level, chunk);
     }
 }

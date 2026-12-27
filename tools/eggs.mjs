@@ -39,7 +39,8 @@ const colors = {
   yellow_poplar_leaves: [0xdebd32, 0xa1771a, 0xfce665],
   azalea_leaves: [0x5e882c, 0x375018, 0x97b945],
   air: [0xc4eafa, 0x202936, 0xfaffff],
-  flowering_azalea_leaves: [0x638339, 0x3c531f, 0xe992ed]
+  flowering_azalea_leaves: [0x638339, 0x3c531f, 0xe992ed],
+  packed_ice: [0x94b6ef, 0x527cc8, 0xe9faff]
 };
 const rows = [
   "................",

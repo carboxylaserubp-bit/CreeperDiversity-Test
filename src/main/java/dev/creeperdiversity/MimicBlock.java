@@ -51,6 +51,13 @@ public class MimicBlock extends HorizontalDirectionalBlock {
     }
 
     boolean hasExit(BlockGetter world, BlockPos top, Direction side) {
+        if (variant == Variant.PACKED_ICE || variant == Variant.GRASS) {
+            var front = top.relative(side);
+            if (!world.getBlockState(front).isAir()) return false;
+            var feet = world.getBlockState(front.below());
+            return feet.isAir() || (feet.is(Blocks.SNOW)
+                && feet.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) == 1);
+        }
         return open(world, top, side);
     }
 

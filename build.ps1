@@ -2,6 +2,7 @@ param(
     [string]$Prism = "$env:APPDATA/PrismLauncher",
     [string]$Api = "$PSScriptRoot/../fabric-api-0.170.0+26.3.jar",
     [string]$Jdk = "$Prism/java/java-runtime-epsilon",
+    [string]$IceSounds = '',
     [switch]$Test
 )
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,15 @@ Assert-ExitCode
 node tools/resources.mjs "$work/resources"
 Assert-ExitCode
 $version = (Get-Content -Raw src/main/resources/fabric.mod.json | ConvertFrom-Json).version
-$mod = "$PSScriptRoot/build/libs/creeperdiversity-$version+26.3.jar"
+# Default audio is original synthesis. Optional local samples never enter the source tree.
+$flavor = if ($IceSounds) { '-local' } else { '' }
+if (!$IceSounds) { $IceSounds = "$PSScriptRoot/tools/sounds" }
+$sounds = "$work/resources/assets/creeperdiversity/sounds"
+New-Item -ItemType Directory -Force -Path $sounds | Out-Null
+foreach ($i in 0..4) {
+    Copy-Item -LiteralPath (Join-Path $IceSounds "ice_$i.ogg") -Destination $sounds
+}
+$mod = "$PSScriptRoot/build/libs/creeperdiversity-$version+26.3$flavor.jar"
 & "$bin/jar.exe" cf $mod -C "$work/classes" . -C src/main/resources . -C "$work/resources" .
 Assert-ExitCode
 Write-Host "Built $mod"

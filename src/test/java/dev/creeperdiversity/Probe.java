@@ -42,7 +42,7 @@ public final class Probe {
             .getMethod("postFreeze").invoke(null);
         Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
         dev.creeperdiversity.client.AssetTest.run();
-        check(CreeperDiversity.MIMICS.size() == 21 && CreeperDiversity.LEAVES.size() == 14, "registry");
+        check(CreeperDiversity.MIMICS.size() == 22 && CreeperDiversity.LEAVES.size() == 14, "registry");
         var stone = CreeperDiversity.MIMICS.get(Blocks.STONE);
         check(stone.triggers(GameType.SURVIVAL, 36) && stone.triggers(GameType.CREATIVE, 0)
             && !stone.triggers(GameType.SURVIVAL, 36.01)
@@ -63,6 +63,11 @@ public final class Probe {
             treeSurvey(server.overworld(), Integer.parseInt(coords[0]), Integer.parseInt(coords[1]));
             return;
         }
+        iceFuses(server.overworld());
+        if ("1".equals(System.getenv("CD_ICE_SURVEY"))) {
+            iceSurvey(server.overworld());
+            return;
+        }
         grassColors(server.overworld());
         eggs(server.overworld());
         survey(server.overworld());
@@ -72,6 +77,7 @@ public final class Probe {
         snow(server.overworld());
         proximity(server.overworld());
         generation(server.overworld());
+        iceWalls(server.overworld());
         System.out.println("PASS CreeperDiversity");
     }
 
@@ -119,6 +125,119 @@ public final class Probe {
         System.out.println("PASS grass crowns: " + GrassCrown.values().length + " styles, biome pools, legacy fallback");
     }
 
+    private static void iceFuses(ServerLevel level) {
+        class Listener extends net.minecraft.world.entity.monster.Creeper {
+            net.minecraft.sounds.SoundEvent event;
+            float pitch;
+            int calls;
+            Listener() {
+                super(EntityTypes.CREEPER, level);
+                setNoAi(true);
+                setPos(8.5, 201, 8.5);
+                setNoGravity(true);
+            }
+            @Override public void playSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+                event = sound;
+                this.pitch = pitch;
+                calls++;
+            }
+        }
+        var vanilla = new Listener();
+        vanilla.setSwellDir(1);
+        vanilla.tick();
+        vanilla.tick();
+        check(vanilla.calls == 1 && vanilla.event == net.minecraft.sounds.SoundEvents.CREEPER_PRIMED
+            && vanilla.pitch == .5f, "vanilla warning unchanged");
+        var ice = new Listener();
+        ((AttachmentTarget) ice).setAttached(CreeperDiversity.SKIN, Variant.PACKED_ICE.id);
+        var events = new java.util.HashSet<String>();
+        for (int i = 0; i < 128; i++) {
+            ice.setSwellDir(1);
+            ice.tick();
+            ice.tick();
+            var id = BuiltInRegistries.SOUND_EVENT.getKey(ice.event);
+            check(ice.calls == i+1 && ice.pitch == 1 && ice.getSwelling(1) == vanilla.getSwelling(1)
+                && id.getNamespace().equals(CreeperDiversity.ID) && id.getPath().matches("entity[.]packed_ice_creeper[.]prime_[0-4]"),
+                "one complete recording per ignition");
+            events.add(id.getPath());
+            ice.setSwellDir(-1);
+            ice.tick();
+            ice.tick();
+        }
+        check(events.size() == 5, "five ice warnings");
+        var stone = new Listener();
+        ((AttachmentTarget) stone).setAttached(CreeperDiversity.SKIN, Variant.STONE.id);
+        stone.ignite();
+        stone.tick();
+        check(stone.event == vanilla.event && stone.pitch == vanilla.pitch, "stone warning unchanged");
+        System.out.println("PASS five ice warnings in 128 re-ignitions, one per fuse, vanilla fuse timing and non-ice hiss");
+    }
+
+    private static void iceWalls(ServerLevel level) {
+        var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        var ice = (MimicBlock) Variant.PACKED_ICE.mimic();
+        var cold = java.util.List.of(Biomes.FROZEN_PEAKS, Biomes.FROZEN_OCEAN, Biomes.DEEP_FROZEN_OCEAN, Biomes.ICE_SPIKES);
+        int hits = 0;
+        for (var key : cold) check(IceGeneration.eligible(biomes.getOrThrow(key)), "ice biome " + key);
+        for (var key : java.util.List.of(Biomes.OCEAN, Biomes.SNOWY_PLAINS, Biomes.SNOWY_TAIGA, Biomes.DEEP_DARK))
+            check(!IceGeneration.eligible(biomes.getOrThrow(key)), "no ice in " + key);
+        for (int i = 0; i < 96; i++) {
+            var pos = new net.minecraft.world.level.ChunkPos(300+i, 200);
+            var chunk = new net.minecraft.world.level.chunk.LevelChunk(level, pos);
+            var top = new BlockPos(pos.getBlockX(8), 128, pos.getBlockZ(8));
+            var front = top.north().below();
+            var packed = Blocks.PACKED_ICE.defaultBlockState();
+            for (var p : java.util.List.of(top, top.below(), top.below(2), front.below(), front.north().below()))
+                chunk.setBlockState(p, packed, Block.UPDATE_SKIP_ON_PLACE);
+            chunk.fillBiomesFromNoise((x,y,z) -> biomes.getOrThrow(Biomes.PLAINS));
+            CreeperDiversity.generate(level, chunk, true);
+            check(chunk.getBlockState(top).is(Blocks.PACKED_ICE), "never place ice via rock roll");
+            var frozen = biomes.getOrThrow(cold.get(i % cold.size()));
+            chunk.fillBiomesFromNoise((x,y,z) -> frozen);
+            CreeperDiversity.generate(level, chunk, false);
+            check(chunk.getBlockState(top).is(Blocks.PACKED_ICE), "no retroactive ice");
+            for (var obstruction : java.util.List.of(Blocks.WATER.defaultBlockState(), Blocks.POWDER_SNOW.defaultBlockState(),
+                    Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 2))) {
+                chunk.setBlockState(front, obstruction, Block.UPDATE_SKIP_ON_PLACE);
+                IceGeneration.generate(level, chunk);
+                check(chunk.getBlockState(top).is(Blocks.PACKED_ICE), "ice blocked by " + obstruction);
+            }
+            chunk.setBlockState(front, Blocks.SNOW.defaultBlockState(), Block.UPDATE_SKIP_ON_PLACE);
+            IceGeneration.generate(level, chunk);
+            var state = chunk.getBlockState(top);
+            if (state.is(ice)) {
+                check(state.getValue(MimicBlock.FACING) == Direction.NORTH && chunk.getBlockTicks().hasScheduledTick(top, ice),
+                    "ice direction and tick");
+                hits++;
+            }
+        }
+        check(hits > 0 && hits < 32, "ice wall rate");
+        System.out.println("PASS simulated ice walls " + hits + "/96, thin snow, obstructions, existing chunks and biome restrictions");
+    }
+
+    private static void iceSurvey(ServerLevel level) {
+        var center = level.findClosestBiome3d(IceGeneration::eligible, new BlockPos(0, 72, 0), 5000, 32, 32);
+        check(center != null, "icy region");
+        int cx = center.getFirst().getX() >> 4, cz = center.getFirst().getZ() >> 4;
+        System.out.println("ICE center " + center.getFirst() + " " + center.getSecond().unwrapKey().orElseThrow());
+        int[] total = {0};
+        for (int x = cx-12; x < cx+12; x++) for (int z = cz-12; z < cz+12; z++) {
+            var chunk = level.getChunk(x,z);
+            int before = total[0];
+            chunk.findBlocks(s -> s.is(Variant.PACKED_ICE.mimic()), (pos, state) -> {
+                var face = state.getValue(MimicBlock.FACING);
+                check(chunk.getBlockState(pos.below()).is(Blocks.PACKED_ICE)
+                    && ((MimicBlock) state.getBlock()).hasExit(chunk, pos, face)
+                    && chunk.getBlockTicks().hasScheduledTick(pos, state.getBlock()), "wild ice site");
+                total[0]++;
+                System.out.println("ICE_SITE " + pos + " " + face + " " + level.getBiome(pos).unwrapKey().orElseThrow());
+            });
+            check(total[0] - before <= 1, "one ice per chunk");
+        }
+        check(total[0] > 0, "natural packed ice");
+        System.out.println("SURVEY packed ice " + total[0] + " in 576 chunks");
+    }
+
     // This process never loads the colormap either, exactly like a dedicated server.
     private static void grassColors(ServerLevel level) {
         var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
@@ -147,7 +266,7 @@ public final class Probe {
         var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
             level.enabledFeatures(), true, level.registryAccess()));
-        check(tab.getDisplayItems().size() == 72, "creative tab");
+        check(tab.getDisplayItems().size() == 74, "creative tab");
         check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
             == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
         var pos = new BlockPos(8, 160, 8);
@@ -167,7 +286,7 @@ public final class Probe {
                 "egg default crown");
             mob.discard();
         }
-        System.out.println("PASS 72 creative entries, 36 egg spawns and vanilla lookup");
+        System.out.println("PASS 74 creative entries, 37 egg spawns and vanilla lookup");
     }
 
     private static void survey(ServerLevel level) {
@@ -179,6 +298,7 @@ public final class Probe {
             if (!chunk.getAllStarts().isEmpty()) starts++;
             int before = found[0], grassy = found[3];
             chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock, (pos, state) -> {
+                if (((MimicBlock) state.getBlock()).variant == Variant.PACKED_ICE) return;
                 if (((MimicBlock) state.getBlock()).variant.isLog()) {
                     found[4]++;
                     check(chunk.getBlockTicks().hasScheduledTick(pos, state.getBlock()), "natural log tick");
@@ -229,7 +349,7 @@ public final class Probe {
                         level.getBiome(pos).unwrapKey().orElseThrow().identifier().getPath());
                 } else if (block instanceof GrassMimicBlock) n[4]++;
                 else if (block == CreeperDiversity.AIR_FACE) throw new AssertionError("wild air face");
-                else n[5]++;
+                else if (block != Variant.PACKED_ICE.mimic()) n[5]++;
             });
         }
         System.out.println("SURFACE " + biomes);
@@ -697,7 +817,8 @@ public final class Probe {
             var silkLoot = Block.getDrops(state, level, top, null, null, silk);
             check(silkLoot.size() == 1 && silkLoot.getFirst().getItem() == mimic.variant.material.asItem(), "silk touch");
             var vanilla = Block.getDrops(mimic.variant.material.defaultBlockState(), level, top, null, null, pick);
-            check(loot.size() == 1 && loot.getFirst().getCount() == 1 &&
+            if (mimic.variant == Variant.PACKED_ICE) check(loot.isEmpty() && vanilla.isEmpty(), "ice needs silk touch");
+            else check(loot.size() == 1 && loot.getFirst().getCount() == 1 &&
                 loot.getFirst().getItem() == vanilla.getFirst().getItem(), "loot " + mimic.variant.id);
             level.setBlockAndUpdate(top, state);
             check(level.getBlockTicks().hasScheduledTick(top, mimic), "scheduled tick");

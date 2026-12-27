@@ -35,6 +35,7 @@ public enum Variant {
     YELLOW_POPLAR_LEAVES(Blocks.YELLOW_POPLAR_LEAVES, Blocks.AIR, 4),
     AZALEA_LEAVES(Blocks.AZALEA_LEAVES, Blocks.AIR, 4),
     FLOWERING_AZALEA_LEAVES(Blocks.FLOWERING_AZALEA_LEAVES, Blocks.AIR, 4),
+    PACKED_ICE(Blocks.PACKED_ICE, Blocks.PACKED_ICE, 5),
     AIR(Blocks.AIR, Blocks.AIR, 4);
 
     public final Block material;

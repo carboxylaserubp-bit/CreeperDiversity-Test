@@ -31,6 +31,7 @@ const rocks = {
   orange_poplar_leaves: "橙色杨树叶",
   yellow_poplar_leaves: "黄色杨树叶",
   azalea_leaves: "杜鹃树叶",
+  packed_ice: "浮冰",
   air: "空气",
   flowering_azalea_leaves: "盛开的杜鹃树叶"
 };
@@ -63,6 +64,11 @@ for (const [row, pixels] of pattern.entries()) {
 const names = {zh_cn: {}, en_us: {}};
 names.zh_cn["itemGroup.creeperdiversity.variants"] = "苦力怕变种";
 names.en_us["itemGroup.creeperdiversity.variants"] = "Creeper Diversity";
+const iceSubtitle = "subtitles.creeperdiversity.ice_fuse";
+names.zh_cn[iceSubtitle] = "浮冰苦力怕引信点燃";
+names.en_us[iceSubtitle] = "Packed Ice Creeper primes";
+asset("sounds", Object.fromEntries(Array.from({length:5}, (_, i) =>
+  ["entity.packed_ice_creeper.prime_" + i, {subtitle:iceSubtitle, sounds:[ns + ":ice_" + i]}])));
 const values = [], logs = [], leaves = [];
 const leafColors = {spruce_leaves: 0x619961, birch_leaves: 0x80a755, mangrove_leaves: 0x92bf49,
   oak_leaves: 0x48b518, acacia_leaves: 0x48b518, jungle_leaves: 0x48b518, dark_oak_leaves: 0x48b518};
