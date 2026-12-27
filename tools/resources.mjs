@@ -7,7 +7,7 @@ const root = process.argv[2] || "build/resources";
 const rocks = {
   stone: "石头", granite: "花岗岩", andesite: "安山岩", diorite: "闪长岩",
   sandstone: "砂岩", red_sandstone: "红砂岩", calcite: "方解石", deepslate: "深板岩",
-  tuff: "凝灰岩", dripstone_block: "滴水石块"
+  tuff: "凝灰岩", dripstone_block: "滴水石块", grass_block: "草方块"
 };
 const ns = "creeperdiversity";
 const output = (path, obj) => {
@@ -54,10 +54,24 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const sand = rock.endsWith("sandstone");
   const up = sand || rock === "deepslate" ? side + "_top" : side;
   const down = sand ? side + "_bottom" : up;
-  asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
+  const grass = rock === "grass_block";
+  if (grass) {
+    const overlay = Object.fromEntries(sides.map(face =>
+      [face, {texture: "#overlay", cullface: face, tintindex: tints.length}]));
+    asset("models/block/" + id, {
+      parent: "minecraft:block/block",
+      textures: {particle: "minecraft:block/dirt", down: "minecraft:block/dirt",
+        up: side + "_top", side: side + "_side", overlay: side + "_side_overlay",
+        ...Object.fromEntries(sides.map(face => [face, side + "_side"]))},
+      elements: [
+        {from: [0,0,0], to: [16,16,16], faces: {...faces, up: {...faces.up, tintindex: tints.length}}},
+        {from: [0,0,0], to: [16,16,16], faces: overlay}, ...mask
+      ]
+    });
+  } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
   asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
-  asset("items/" + id, {model: {type: "minecraft:model", model, tints}});
+  asset("items/" + id, {model: {type: "minecraft:model", model, tints: grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
   const key = "block." + ns + "." + id;
   names.zh_cn[key] = zh + "苦力怕方块";
   names.en_us[key] = rock.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) + " Creeper Block";
@@ -71,7 +85,10 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const png = join(root, "assets", ns, "textures/item", eggId + ".png");
   mkdirSync(dirname(png), {recursive: true});
   writeFileSync(png, egg(rock));
-  values.push(ns + ":" + id);
+  if (!grass) values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});
+for (const tag of ["mineable/shovel", "supports_vegetation", "blocks_motion_no_leaves"]) {
+  output("data/minecraft/tags/block/" + tag, {replace: false, values: [ns + ":grass_block_creeper"]});
+}

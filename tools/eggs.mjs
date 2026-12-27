@@ -13,7 +13,8 @@ const colors = {
   calcite:         [0xe1deda, 0xaca5ac, 0xfffcf8],
   deepslate:       [0x575560, 0x36343e, 0x82818a],
   tuff:            [0x767e70, 0x4c544e, 0xa1a191],
-  dripstone_block: [0x956c56, 0x634838, 0xbb9376]
+  dripstone_block: [0x956c56, 0x634838, 0xbb9376],
+  grass_block:     [0x906845, 0x65452e, 0xc89868]
 };
 const rows = [
   "................",
@@ -58,9 +59,11 @@ export function egg(rock) {
       const grain = ((x * 17 + y * 11 + x * y * 7 + salt * 13) % 23);
       const stripe = rock.endsWith("sandstone") && (y === 5 || y === 12);
       const fleck = "hmws".includes(pixel) ? (stripe || grain < 6 ? 1 : grain > 16 ? 2 : 0) : 0;
+      const shell = rock === "grass_block" && (y < 5 || (y === 5 && grain < 10))
+        ? [0x79a847, 0x507736, 0xa0cb65] : palette;
       const offset = y * 65 + 1 + x * 4;
       for (let k = 0; k < 3; k++) {
-        const c = (palette[fleck] >>> (16 - k * 8)) & 255;
+        const c = (shell[fleck] >>> (16 - k * 8)) & 255;
         const shine = pixel === "h" && x + y < 10 ? 32 : 0;
         scan[offset + k] = Math.min(255, Math.round(c * light[pixel] + shine));
       }

@@ -30,9 +30,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 
 public final class CreeperDiversity implements ModInitializer {
     public static final String ID = "creeperdiversity";
-    public static final Map<Block, MimicBlock> ROCKS = new LinkedHashMap<>();
+    public static final Map<Block, MimicBlock> MIMICS = new LinkedHashMap<>();
     static final Map<Block, SpawnEggItem> EGGS = new LinkedHashMap<>();
     static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("variants"));
+    // Keep the 0.2.x attachment key for saved entities and eggs.
     public static final AttachmentType<String> SKIN = AttachmentRegistry.create(id("rock"), builder -> builder
         .persistent(Codec.STRING)
         .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
@@ -43,15 +44,14 @@ public final class CreeperDiversity implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        for (Block rock : new Block[]{Blocks.STONE, Blocks.GRANITE, Blocks.ANDESITE,
-                Blocks.DIORITE, Blocks.SANDSTONE, Blocks.RED_SANDSTONE, Blocks.CALCITE,
-                Blocks.DEEPSLATE, Blocks.TUFF, Blocks.DRIPSTONE_BLOCK}) {
-            String name = BuiltInRegistries.BLOCK.getKey(rock).getPath();
+        for (var variant : Variant.values()) {
+            Block rock = variant.material;
+            String name = variant.id;
             var key = ResourceKey.create(Registries.BLOCK, id(name + "_creeper"));
             var properties = BlockBehaviour.Properties.ofFullCopy(rock)
                 .overrideLootTable(rock.getLootTable()).setId(key);
-            var block = Registry.register(BuiltInRegistries.BLOCK, key, new MimicBlock(properties, rock, name));
-            ROCKS.put(rock, block);
+            var block = Registry.register(BuiltInRegistries.BLOCK, key, new MimicBlock(properties, variant));
+            MIMICS.put(rock, block);
             var itemKey = ResourceKey.create(Registries.ITEM, id(name + "_creeper"));
             Registry.register(BuiltInRegistries.ITEM, itemKey,
                 new BlockItem(block, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
@@ -70,9 +70,17 @@ public final class CreeperDiversity implements ModInitializer {
             .title(Component.translatable("itemGroup.creeperdiversity.variants"))
             .icon(() -> new ItemStack(EGGS.get(Blocks.STONE))).build());
         CreativeModeTabEvents.modifyOutputEvent(TAB).register(output -> {
-            ROCKS.values().forEach(output::accept);
+            MIMICS.values().forEach(output::accept);
             EGGS.values().forEach(output::accept);
         });
-        ServerChunkEvents.CHUNK_LOAD.register(RockGeneration::generate);
+        ServerChunkEvents.CHUNK_LOAD.register(CreeperDiversity::generate);
+    }
+
+    static void generate(net.minecraft.server.level.ServerLevel level,
+                         net.minecraft.world.level.chunk.LevelChunk chunk, boolean generated) {
+        if (!generated || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return;
+        if (!chunk.getAllReferences().isEmpty() || chunk.getAllStarts().values().stream().anyMatch(s -> s.isValid())) return;
+        RockGeneration.generate(level, chunk);
+        GrassGeneration.generate(level, chunk);
     }
 }

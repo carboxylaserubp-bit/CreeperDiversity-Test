@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "name": "CreeperDiversity",
-  "description": "Ten kinds of rock camouflage for vanilla creepers.",
+  "description": "Vanilla creeper ambushes in cave walls and grassy hillsides.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.creeperdiversity.CreeperDiversity"],

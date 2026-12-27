@@ -4,7 +4,6 @@ import java.util.SplittableRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,12 +15,10 @@ final class RockGeneration {
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private record Site(BlockPos top, BlockState state) {}
 
-    static void generate(ServerLevel level, LevelChunk chunk, boolean generated) {
-        if (!generated || !level.dimension().equals(Level.OVERWORLD)) return;
+    static void generate(ServerLevel level, LevelChunk chunk) {
         var pos = chunk.getPos();
         var random = new SplittableRandom(level.getSeed() ^ pos.pack() ^ 0x3a5e8ca735b9d14bL);
         if (random.nextInt(CHANCE_DENOMINATOR) != 0) return;
-        if (!chunk.getAllReferences().isEmpty() || chunk.getAllStarts().values().stream().anyMatch(s -> s.isValid())) return;
 
         // Search from the air side of a wall. A walkable ledge gives the mob a
         // route out of the wall instead of a perch high above the player.
@@ -51,8 +48,9 @@ final class RockGeneration {
                 for (int k = 0; k < 4; k++) {
                     var side = SIDES[(offset + k) % 4];
                     var base = feet.relative(side.getOpposite());
-                    var mimic = CreeperDiversity.ROCKS.get(chunk.getBlockState(base).getBlock());
-                    if (mimic == null || chunk.getBlockState(base.above()).getBlock() != mimic.rock) continue;
+                    var mimic = CreeperDiversity.MIMICS.get(chunk.getBlockState(base).getBlock());
+                    if (mimic == null || mimic.variant == Variant.GRASS ||
+                            chunk.getBlockState(base.above()).getBlock() != mimic.variant.material) continue;
                     if (!chunk.getBlockState(base.below()).isFaceSturdy(chunk, base.below(), Direction.UP)) continue;
                     // Eliminate sealed pockets and one-block-deep recesses.
                     if (!MimicBlock.open(chunk, feet.above(), side)) continue;

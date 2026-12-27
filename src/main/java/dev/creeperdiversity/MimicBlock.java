@@ -20,14 +20,11 @@ import net.minecraft.world.phys.Vec3;
 
 public final class MimicBlock extends HorizontalDirectionalBlock {
     static final int INTERVAL = 5;
-    static final int RANGE = 6;
-    final Block rock;
-    public final String skin;
+    public final Variant variant;
 
-    MimicBlock(Properties properties, Block rock, String skin) {
+    MimicBlock(Properties properties, Variant variant) {
         super(properties);
-        this.rock = rock;
-        this.skin = skin;
+        this.variant = variant;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
@@ -53,8 +50,12 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         return world.getBlockState(front).isAir() && world.getBlockState(front.below()).isAir();
     }
 
-    static boolean triggers(GameType mode, double distanceSquared) {
-        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE) && distanceSquared <= RANGE * RANGE;
+    // Grass camouflage is inert. In particular it cannot propagate via random ticks.
+    @Override
+    protected boolean isRandomlyTicking(BlockState state) { return false; }
+
+    boolean triggers(GameType mode, double distanceSquared) {
+        return (mode == GameType.SURVIVAL || mode == GameType.CREATIVE) && distanceSquared <= variant.range * variant.range;
     }
 
     @Override
@@ -82,14 +83,14 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         Direction side = state.getValue(FACING);
         BlockPos base = top.below();
         BlockState lower = level.getBlockState(base);
-        if (level.getBlockState(top) != state || lower.getBlock() != rock ||
+        if (level.getBlockState(top) != state || lower.getBlock() != variant.base ||
                 !level.isLoaded(top.relative(side)) || !open(level, top, side)) return false;
         var creeper = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         if (creeper == null) return false;
         creeper.snapTo(base.getX() + .5, base.getY(), base.getZ() + .5, side.toYRot(), 0);
         creeper.setYHeadRot(side.toYRot());
         creeper.setYBodyRot(side.toYRot());
-        ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, skin);
+        ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, variant.id);
 
         // Insert first. A rejected entity must never consume either block. Recheck
         // after third-party spawn callbacks, before changing the world.
@@ -112,7 +113,7 @@ public final class MimicBlock extends HorizontalDirectionalBlock {
         }
         // Notify supports only once the complete two-block opening exists.
         for (BlockPos pos : new BlockPos[]{top, base}) {
-            level.updateNeighborsAt(pos, pos.equals(top) ? this : rock);
+            level.updateNeighborsAt(pos, pos.equals(top) ? this : variant.base);
             air.updateNeighbourShapes(level, pos, UPDATE_ALL);
         }
         // A short step into the opening. Fuse timing and target selection remain vanilla.

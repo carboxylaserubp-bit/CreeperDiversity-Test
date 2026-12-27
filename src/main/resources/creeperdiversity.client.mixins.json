@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.creeperdiversity.client.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CreeperRendererMixin"],
+  "client": ["CreeperRendererMixin", "CreeperModelMixin"],
   "injectors": {"defaultRequire": 1}
 }
