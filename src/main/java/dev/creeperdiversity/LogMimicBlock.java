@@ -57,12 +57,7 @@ final class LogMimicBlock extends MimicBlock {
         if (!world.getBlockState(front).isAir()) return false;
         var feet = front.below();
         var state = world.getBlockState(feet);
-        return state.isAir() || passableLitter(world, feet, state);
-    }
-
-    static boolean passableLitter(BlockGetter world, BlockPos pos, BlockState state) {
-        return state.is(Blocks.LEAF_LITTER) && state.getFluidState().isEmpty()
-            && state.getCollisionShape(world, pos).isEmpty();
+        return state.isAir() || TreeGeneration.passableGroundCover(world, feet, state);
     }
 
     @Override

@@ -8,10 +8,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FlowerBedBlock;
+import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
@@ -34,6 +39,16 @@ public final class TreeGeneration {
         if (OPEN.contains(biome)) return 100;
         if (MEDIUM.contains(biome)) return 150;
         return 200;
+    }
+
+    // Shared by site selection and activation. Collision alone would also admit
+    // cobwebs, fire and other hazards. The real floor must still be checked.
+    static boolean passableGroundCover(BlockGetter world, BlockPos pos, BlockState state) {
+        boolean cover = state.is(Blocks.LEAF_LITTER) || state.getBlock() instanceof FlowerBedBlock
+            || state.is(Blocks.SHORT_GRASS) || state.is(Blocks.SHORT_DRY_GRASS) || state.is(Blocks.FERN)
+            || (state.getBlock() instanceof FlowerBlock && state.is(BlockTags.SMALL_FLOWERS)
+                && !state.is(Blocks.WITHER_ROSE));
+        return cover && state.getFluidState().isEmpty() && state.getCollisionShape(world, pos).isEmpty();
     }
 
     public static void finish(WorldGenLevel world, BoundingBox box, Set<BlockPos> trunks, Set<BlockPos> leaves) {

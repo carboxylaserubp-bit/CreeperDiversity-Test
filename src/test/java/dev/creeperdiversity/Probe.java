@@ -540,7 +540,7 @@ public final class Probe {
             ghosts.getFirst().discard();
             System.out.println("PASS manual air face, creative setup, backing, glass, air preservation and survival trigger");
             leaves(level, visitor);
-            litter(level, visitor);
+            groundCover(level, visitor);
             logs(level, visitor);
             visitor.setPos(8.5, 128.5, 2.49);
             tick.run();
@@ -712,7 +712,7 @@ public final class Probe {
         System.out.println("PASS canopy, shears, silk touch, decay, water, warning, cancellation, drop and fuse");
     }
 
-    private static void litter(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
+    private static void groundCover(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
         var top = new BlockPos(10, 183, 9);
         var base = top.below();
         var feet = base.north();
@@ -724,31 +724,63 @@ public final class Probe {
         visitor.setPos(10.5, base.getY(), 6.5);
         var trunks = java.util.Set.of(base, top, top.above());
         var random = new java.util.SplittableRandom(15);
-        var amount = net.minecraft.world.level.block.state.properties.BlockStateProperties.SEGMENT_AMOUNT;
-        for (int layers = 1; layers <= 4; layers++) {
-            var cover = Blocks.LEAF_LITTER.defaultBlockState().setValue(amount, layers);
+        var covers = new java.util.ArrayList<net.minecraft.world.level.block.state.BlockState>();
+        for (var block : java.util.List.of(Blocks.LEAF_LITTER, Blocks.PINK_PETALS, Blocks.WILDFLOWERS)) {
+            var states = block.getStateDefinition().getPossibleStates();
+            check(states.size() == 16, "four amounts and four directions " + block);
+            covers.addAll(states);
+        }
+        for (var plant : java.util.List.of(Blocks.SHORT_GRASS, Blocks.SHORT_DRY_GRASS, Blocks.FERN)) {
+            covers.add(plant.defaultBlockState());
+        }
+        for (var flower : BuiltInRegistries.BLOCK) {
+            if (flower != Blocks.WITHER_ROSE && flower.defaultBlockState().is(BlockTags.SMALL_FLOWERS))
+                covers.add(flower.defaultBlockState());
+        }
+        check(covers.contains(Blocks.POPPY.defaultBlockState()), "small flower tag available");
+        var canopy = feet.above(4);
+        var leaf = CreeperDiversity.LEAVES.get(Blocks.OAK_LEAVES);
+        var triggered = net.minecraft.world.level.block.state.properties.BlockStateProperties.TRIGGERED;
+        level.setBlockAndUpdate(canopy.east(), log);
+        for (var cover : covers) {
             level.setBlockAndUpdate(feet, cover);
             level.setBlockAndUpdate(base, log);
             level.setBlockAndUpdate(top, oak.defaultBlockState());
-            check(level.getBlockState(feet) == cover && cover.getCollisionShape(level, feet).isEmpty(), "passable litter");
+            check(level.getBlockState(feet) == cover && cover.getCollisionShape(level, feet).isEmpty(), "setup " + cover);
             oak.tick(oak.defaultBlockState(), level, top, level.getRandom());
-            check(level.getBlockState(top).isAir() && level.getBlockState(base).isAir(), "log wakes over litter " + layers);
+            check(level.getBlockState(top).isAir() && level.getBlockState(base).isAir(), "log wakes over " + cover);
             var mobs = level.getEntities(EntityTypes.CREEPER, new AABB(top).inflate(2), e -> e.isAlive());
-            check(mobs.size() == 1, "one log creeper over litter");
+            check(mobs.size() == 1, "one log creeper over " + cover);
             var mob = mobs.getFirst();
             mob.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, 0, -1));
-            check(mob.blockPosition().equals(feet) && level.getBlockState(feet) == cover, "walk through intact litter");
+            check(mob.blockPosition().equals(feet) && level.getBlockState(feet) == cover, "walk through intact " + cover);
             mob.discard();
-            check(feet.equals(LeafMimicBlock.landing(level, feet.above(4))), "canopy landing over litter");
+            check(feet.equals(LeafMimicBlock.landing(level, canopy)), "canopy landing over " + cover);
+            level.setBlockAndUpdate(canopy, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeafMimicBlock.DISTANCE, 1));
+            check(TreeGeneration.placeTree(level, java.util.Set.of(), java.util.Set.of(canopy), random),
+                "canopy generation over " + cover);
+            leaf.tick(level.getBlockState(canopy), level, canopy, level.getRandom());
+            check(level.getBlockState(canopy).getValue(triggered), "warning over " + cover);
+            leaf.tick(level.getBlockState(canopy), level, canopy, level.getRandom());
+            var falling = level.getEntities(EntityTypes.CREEPER, new AABB(canopy).inflate(2), e -> e.isAlive());
+            check(falling.size() == 1 && level.getBlockState(canopy).isAir(), "canopy drop over " + cover);
+            var dropped = falling.getFirst();
+            dropped.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, -5, 0));
+            check(dropped.blockPosition().equals(feet) && level.getBlockState(feet) == cover, "land in intact " + cover);
+            dropped.discard();
             for (var p : trunks) level.setBlockAndUpdate(p, log);
             check(TreeGeneration.place(level, trunks, random)
-                && level.getBlockState(top) == oak.defaultBlockState(), "tree generation with litter");
+                && level.getBlockState(top) == oak.defaultBlockState(), "tree generation with " + cover);
         }
+        level.setBlockAndUpdate(canopy.east(), air);
         level.setBlockAndUpdate(top.north(), Blocks.GLASS.defaultBlockState());
-        check(!oak.hasExit(level, top, Direction.NORTH), "headroom above litter");
+        check(!oak.hasExit(level, top, Direction.NORTH), "headroom above plants");
         level.setBlockAndUpdate(top.north(), air);
-        for (var obstacle : java.util.List.of(Blocks.GLASS, Blocks.WATER, Blocks.POWDER_SNOW, Blocks.MAGMA_BLOCK)) {
+        for (var obstacle : java.util.List.of(Blocks.GLASS, Blocks.WATER, Blocks.POWDER_SNOW, Blocks.MAGMA_BLOCK,
+                Blocks.WITHER_ROSE, Blocks.SWEET_BERRY_BUSH, Blocks.COBWEB, Blocks.TORCH)) {
             level.setBlockAndUpdate(feet, obstacle.defaultBlockState());
+            check(level.getBlockState(feet).is(obstacle), "obstacle present " + obstacle);
+            check(!feet.equals(LeafMimicBlock.landing(level, canopy)), "no landing through " + obstacle);
             check(!oak.awaken(oak.defaultBlockState(), level, top), "reject obstructed exit " + obstacle);
             level.setBlockAndUpdate(top, log);
             check(!TreeGeneration.place(level, trunks, random), "no tree facing " + obstacle);
@@ -756,7 +788,8 @@ public final class Probe {
         }
         for (var p : trunks) level.setBlockAndUpdate(p, air);
         level.setBlockAndUpdate(feet, air);
-        System.out.println("PASS log generation, proximity, movement and canopy over 1-4 leaf litter segments");
+        System.out.println("PASS log and canopy placement, warning, movement, landing and preservation over "
+            + covers.size() + " ground covers incl. all 48 litter/petal/wildflower states; 8 blockers");
     }
 
     private static void logs(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
