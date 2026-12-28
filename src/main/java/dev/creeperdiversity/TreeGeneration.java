@@ -36,17 +36,6 @@ public final class TreeGeneration {
         return 200;
     }
 
-    // Keep the same sites when thinning a 1/100 sample. Of 600 equally likely
-    // tickets, select 6, 4 or 3. The three original 1/200 tickets always survive.
-    static boolean accepts(int ticket, int denominator) {
-        return switch (denominator) {
-            case 100 -> ticket % 100 == 0;
-            case 150 -> ticket % 200 == 0 || ticket == 100;
-            case 200 -> ticket % 200 == 0;
-            default -> throw new IllegalArgumentException("Unexpected tree rate " + denominator);
-        };
-    }
-
     public static void finish(WorldGenLevel world, BoundingBox box, Set<BlockPos> trunks, Set<BlockPos> leaves) {
         boolean wild = world instanceof WorldGenRegion;
         if (!wild && (!SAPLING.isBound() || SAPLING.get() != world)) return;
@@ -58,13 +47,14 @@ public final class TreeGeneration {
         var random = new SplittableRandom(seed);
         if (wild) {
             int ticket = random.nextInt(600);
-            if (!accepts(ticket, 100)) return;
+            if (ticket % 50 != 0) return;
             // Only the rare candidate needs a biome lookup. Use the lowest trunk
             // position with stable tie-breaking, including trees across a border.
             var root = java.util.Collections.min(trunks);
             int rate = CONTROL_RATE != 0 ? CONTROL_RATE
                 : denominator(world.getBiome(root).unwrapKey().orElse(Biomes.THE_VOID));
-            if (!accepts(ticket, rate)) return;
+            var profile = CONTROL_RATE != 0 ? GenerationRates.EASY : GenerationRates.forWorld(level);
+            if (!profile.tree(ticket, rate)) return;
         } else if (random.nextInt(GROWN) != 0) return;
         placeTree(world, trunks, leaves, random);
     }
@@ -120,7 +110,7 @@ public final class TreeGeneration {
                 continue;
             for (var face : Direction.Plane.HORIZONTAL) {
                 var exit = ground.relative(face);
-                if (!world.hasChunk(exit.getX() >> 4, exit.getZ() >> 4) || !MimicBlock.open(world, top, face)
+                if (!world.hasChunk(exit.getX() >> 4, exit.getZ() >> 4) || !mimic.hasExit(world, top, face)
                         || !world.getBlockState(exit).isFaceSturdy(world, exit, Direction.UP)) continue;
                 if (random.nextInt(++sites) == 0) {
                     chosen = top;

@@ -57,6 +57,7 @@ public final class Probe {
         var init = GameTestServer.class.getDeclaredMethod("initServer");
         init.setAccessible(true);
         init.invoke(server);
+        generationProfiles(server.overworld());
         String region = System.getenv("CD_TREE_REGION");
         if (region != null && !region.isBlank()) {
             var coords = region.split(",");
@@ -76,7 +77,28 @@ public final class Probe {
         exercise(server.overworld());
         snow(server.overworld());
         proximity(server.overworld());
-        generation(server.overworld());
+        var data = server.getWorldData();
+        var mode = data.getGameType();
+        var difficulty = data.getDifficulty();
+        try {
+            data.setGameType(GameType.SURVIVAL);
+            data.setDifficulty(Difficulty.EASY);
+            var easy = generation(server.overworld());
+            data.setDifficulty(Difficulty.NORMAL);
+            var normal = generation(server.overworld());
+            data.setDifficulty(Difficulty.HARD);
+            var hard = generation(server.overworld());
+            data.setGameType(GameType.CREATIVE);
+            var creative = generation(server.overworld());
+            check(normal.containsAll(easy) && hard.containsAll(normal)
+                && easy.size() < normal.size() && normal.size() < hard.size()
+                && creative.equals(normal), "cave sites by game mode and difficulty");
+            System.out.println("PASS cave placements easy=" + easy.size() + " normal=" + normal.size()
+                + " hard=" + hard.size() + " creative-hard=" + creative.size());
+        } finally {
+            data.setGameType(mode);
+            data.setDifficulty(difficulty);
+        }
         iceWalls(server.overworld());
         System.out.println("PASS CreeperDiversity");
     }
@@ -90,17 +112,50 @@ public final class Probe {
                 Biomes.MANGROVE_SWAMP, Biomes.JUNGLE, Biomes.THE_VOID))
             check(TreeGeneration.denominator(key) == 200, "dense or fallback rate " + key);
         for (int rate : new int[]{100, 150, 200}) {
-            int accepted = 0;
+            int easy = 0, normal = 0, hard = 0;
             for (int ticket = 0; ticket < 600; ticket++) {
-                boolean keep = TreeGeneration.accepts(ticket, rate);
-                if (keep) accepted++;
-                check(!keep || TreeGeneration.accepts(ticket, 100), "never add sites above B");
-                check(keep || !TreeGeneration.accepts(ticket, 200), "never drop original A tickets");
+                boolean a = GenerationRates.EASY.tree(ticket, rate);
+                boolean b = GenerationRates.NORMAL.tree(ticket, rate);
+                boolean c = GenerationRates.HARD.tree(ticket, rate);
+                boolean legacy = rate == 150 ? ticket % 200 == 0 || ticket == 100 : ticket % rate == 0;
+                check(a == legacy && (!a || b) && (!b || c), "nested tree tickets incl. 0.5.1");
+                if (a) easy++;
+                if (b) normal++;
+                if (c) hard++;
             }
-            check(accepted * rate == 600, "exact wild rate " + rate);
+            check(easy * rate == 600 && normal == (rate == 100 ? 10 : rate == 150 ? 6 : 4)
+                && hard == (rate == 100 ? 12 : rate == 150 ? 8 : 5), "exact wild rates " + rate);
         }
         check(TreeGeneration.GROWN == 2000, "sapling rate");
         System.out.println("PASS biome groups, nested wild rates and natural saplings");
+    }
+
+    private static void generationProfiles(ServerLevel level) {
+        var data = level.getServer().getWorldData();
+        var previousMode = data.getGameType();
+        var previousDifficulty = level.getDifficulty();
+        try {
+            for (var mode : GameType.values()) for (var difficulty : Difficulty.values()) {
+                data.setGameType(mode);
+                data.setDifficulty(difficulty);
+                var profile = GenerationRates.forWorld(level);
+                int tier = mode != GameType.SURVIVAL ? 2 : switch (difficulty) {
+                    case EASY, PEACEFUL -> 1;
+                    case NORMAL -> 2;
+                    case HARD -> 3;
+                };
+                int caves = 0;
+                for (int t = 0; t < 16; t++) {
+                    if (profile.cave(t)) caves++;
+                    if (tier == 2) check(profile.cave(t) == (t % 8 == 0), "legacy normal caves");
+                }
+                check(profile.iceTickets == tier && caves == tier, "world mode " + mode + "/" + difficulty);
+            }
+        } finally {
+            data.setGameType(previousMode);
+            data.setDifficulty(previousDifficulty);
+        }
+        System.out.println("PASS world modes x difficulty, ice and cave rates, default restored");
     }
 
     private static void crowns() {
@@ -211,7 +266,12 @@ public final class Probe {
                 hits++;
             }
         }
-        check(hits > 0 && hits < 32, "ice wall rate");
+        int expected = 0;
+        for (int i = 0; i < 96; i++) {
+            long key = new net.minecraft.world.level.ChunkPos(300+i, 200).pack();
+            if (new java.util.SplittableRandom(level.getSeed() ^ key ^ 0x735c8c8fd12039b7L).nextInt(8) < 2) expected++;
+        }
+        check(hits == expected, "normal ice wall rate");
         System.out.println("PASS simulated ice walls " + hits + "/96, thin snow, obstructions, existing chunks and biome restrictions");
     }
 
@@ -341,7 +401,7 @@ public final class Probe {
                     boolean leaf = block instanceof LeafMimicBlock;
                     boolean clear = leaf ? LeafMimicBlock.landing(chunk, pos) != null
                         : ((LogMimicBlock) block).matchesBase(state, level.getBlockState(pos.below()))
-                          && MimicBlock.open(level, pos, state.getValue(MimicBlock.FACING));
+                            && ((LogMimicBlock) block).hasExit(level, pos, state.getValue(MimicBlock.FACING));
                     n[leaf ? 2 : 0]++;
                     if (clear) n[leaf ? 3 : 1]++;
                     System.out.printf("SITE %d %d %d %s %s %s %s%n", pos.getX(), pos.getY(), pos.getZ(),
@@ -480,6 +540,7 @@ public final class Probe {
             ghosts.getFirst().discard();
             System.out.println("PASS manual air face, creative setup, backing, glass, air preservation and survival trigger");
             leaves(level, visitor);
+            litter(level, visitor);
             logs(level, visitor);
             visitor.setPos(8.5, 128.5, 2.49);
             tick.run();
@@ -651,6 +712,53 @@ public final class Probe {
         System.out.println("PASS canopy, shears, silk touch, decay, water, warning, cancellation, drop and fuse");
     }
 
+    private static void litter(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
+        var top = new BlockPos(10, 183, 9);
+        var base = top.below();
+        var feet = base.north();
+        var oak = (LogMimicBlock) CreeperDiversity.MIMICS.get(Blocks.OAK_LOG);
+        var log = Blocks.OAK_LOG.defaultBlockState();
+        var air = Blocks.AIR.defaultBlockState();
+        level.setBlockAndUpdate(base.below(), Blocks.DIRT.defaultBlockState());
+        level.setBlockAndUpdate(feet.below(), Blocks.DIRT.defaultBlockState());
+        visitor.setPos(10.5, base.getY(), 6.5);
+        var trunks = java.util.Set.of(base, top, top.above());
+        var random = new java.util.SplittableRandom(15);
+        var amount = net.minecraft.world.level.block.state.properties.BlockStateProperties.SEGMENT_AMOUNT;
+        for (int layers = 1; layers <= 4; layers++) {
+            var cover = Blocks.LEAF_LITTER.defaultBlockState().setValue(amount, layers);
+            level.setBlockAndUpdate(feet, cover);
+            level.setBlockAndUpdate(base, log);
+            level.setBlockAndUpdate(top, oak.defaultBlockState());
+            check(level.getBlockState(feet) == cover && cover.getCollisionShape(level, feet).isEmpty(), "passable litter");
+            oak.tick(oak.defaultBlockState(), level, top, level.getRandom());
+            check(level.getBlockState(top).isAir() && level.getBlockState(base).isAir(), "log wakes over litter " + layers);
+            var mobs = level.getEntities(EntityTypes.CREEPER, new AABB(top).inflate(2), e -> e.isAlive());
+            check(mobs.size() == 1, "one log creeper over litter");
+            var mob = mobs.getFirst();
+            mob.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(0, 0, -1));
+            check(mob.blockPosition().equals(feet) && level.getBlockState(feet) == cover, "walk through intact litter");
+            mob.discard();
+            check(feet.equals(LeafMimicBlock.landing(level, feet.above(4))), "canopy landing over litter");
+            for (var p : trunks) level.setBlockAndUpdate(p, log);
+            check(TreeGeneration.place(level, trunks, random)
+                && level.getBlockState(top) == oak.defaultBlockState(), "tree generation with litter");
+        }
+        level.setBlockAndUpdate(top.north(), Blocks.GLASS.defaultBlockState());
+        check(!oak.hasExit(level, top, Direction.NORTH), "headroom above litter");
+        level.setBlockAndUpdate(top.north(), air);
+        for (var obstacle : java.util.List.of(Blocks.GLASS, Blocks.WATER, Blocks.POWDER_SNOW, Blocks.MAGMA_BLOCK)) {
+            level.setBlockAndUpdate(feet, obstacle.defaultBlockState());
+            check(!oak.awaken(oak.defaultBlockState(), level, top), "reject obstructed exit " + obstacle);
+            level.setBlockAndUpdate(top, log);
+            check(!TreeGeneration.place(level, trunks, random), "no tree facing " + obstacle);
+            level.setBlockAndUpdate(top, oak.defaultBlockState());
+        }
+        for (var p : trunks) level.setBlockAndUpdate(p, air);
+        level.setBlockAndUpdate(feet, air);
+        System.out.println("PASS log generation, proximity, movement and canopy over 1-4 leaf litter segments");
+    }
+
     private static void logs(ServerLevel level, net.minecraft.server.level.ServerPlayer visitor) {
         var top = new BlockPos(5, 155, 5);
         var base = top.below();
@@ -722,7 +830,8 @@ public final class Probe {
         System.out.println("PASS tree placement, log ambush, leaf support, poplar colours, 30 axe cases");
     }
 
-    private static void generation(ServerLevel level) {
+    private static java.util.Set<Integer> generation(ServerLevel level) {
+        var sites = new java.util.HashSet<Integer>();
         var biomes = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
         var plains = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
         var dark = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.DEEP_DARK);
@@ -761,6 +870,7 @@ public final class Probe {
             int n = count(chunk);
             check(n <= 1, "per-chunk limit");
             placed += n;
+            if (n > 0) sites.add(i);
             if (chunk.getBlockState(hill).getBlock() instanceof MimicBlock m) {
                 check(m.variant == Variant.GRASS && chunk.getBlockState(hill).getValue(MimicBlock.FACING) == Direction.NORTH
                     && chunk.getBlockTicks().hasScheduledTick(hill, m), "hillside placement");
@@ -778,6 +888,7 @@ public final class Probe {
         check(grass > 0 && grass < 36, "grass generation");
         check(placed > 0 && placed < 55, "rare generation");
         System.out.println("PASS simulated walls: plains " + placed + "/96, deep dark 0/96, existing 0/96");
+        return sites;
     }
 
     static int count(net.minecraft.world.level.chunk.LevelChunk chunk) {

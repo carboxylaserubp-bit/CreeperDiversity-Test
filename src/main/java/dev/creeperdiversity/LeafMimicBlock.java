@@ -50,12 +50,12 @@ public final class LeafMimicBlock extends LeavesBlock {
         if (!level.isClientSide() && !old.is(this)) level.scheduleTick(pos, this, MimicBlock.INTERVAL);
     }
 
-    // Return the feet position, allowing a thin snow layer but no liquids or hazardous floors.
+    // Look through litter and thin snow, then check the actual floor beneath them.
     static BlockPos landing(BlockGetter world, BlockPos pos) {
         for (int height = 1; height <= 7; height++) {
             var p = pos.below(height);
             var state = world.getBlockState(p);
-            if (state.isAir()) continue;
+            if (state.isAir() || LogMimicBlock.passableLitter(world, p, state)) continue;
             if (state.is(Blocks.SNOW) && state.getValue(SnowLayerBlock.LAYERS) == 1) continue;
             if (height < 4 || !state.getFluidState().isEmpty() || !state.isFaceSturdy(world, p, Direction.UP)
                     || state.is(BlockTags.LEAVES) || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.CACTUS)

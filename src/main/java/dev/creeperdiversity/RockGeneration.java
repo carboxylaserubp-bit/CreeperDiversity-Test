@@ -11,17 +11,16 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 final class RockGeneration {
-    // Rock ambushes are the common encounter. Keep them uncommon enough that a
-    // cave trip does not turn into a chain of unavoidable explosions; grass
-    // keeps its own surface roll in GrassGeneration.
-    static final int CHANCE_DENOMINATOR = 8;
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private record Site(BlockPos top, BlockState state) {}
 
     static void generate(ServerLevel level, LevelChunk chunk) {
         var pos = chunk.getPos();
         var random = new SplittableRandom(level.getSeed() ^ pos.pack() ^ 0x3a5e8ca735b9d14bL);
-        if (random.nextInt(CHANCE_DENOMINATOR) != 0) return;
+        int ticket = random.nextInt(16);
+        boolean tryCave = GenerationRates.forWorld(level).cave(ticket);
+        boolean trySurface = ticket % 8 == 0;
+        if (!tryCave && !trySurface) return;
 
         // Search from the air side of a wall. A walkable ledge gives the mob a
         // route out of the wall instead of a perch high above the player.
@@ -72,6 +71,8 @@ final class RockGeneration {
                 }
             }
         }
+        // Never turn a skipped cave roll into an extra surface encounter.
+        if (cave != null ? !tryCave : !trySurface) return;
         Site chosen = cave != null ? cave : random.nextInt(4) == 0 ? surface : null;
         if (chosen != null && chunk.setBlockState(chosen.top, chosen.state, Block.UPDATE_SKIP_ON_PLACE) != null) {
             chunk.getBlockTicks().schedule(level.createTick(chosen.top, chosen.state.getBlock(), MimicBlock.INTERVAL));

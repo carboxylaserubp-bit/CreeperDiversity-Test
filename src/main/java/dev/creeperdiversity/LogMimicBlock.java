@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -48,6 +49,20 @@ final class LogMimicBlock extends MimicBlock {
             if (axis != Direction.Axis.Y) axis = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
         }
         return super.rotate(state, rotation).setValue(AXIS, axis);
+    }
+
+    @Override
+    boolean hasExit(BlockGetter world, BlockPos top, Direction side) {
+        var front = top.relative(side);
+        if (!world.getBlockState(front).isAir()) return false;
+        var feet = front.below();
+        var state = world.getBlockState(feet);
+        return state.isAir() || passableLitter(world, feet, state);
+    }
+
+    static boolean passableLitter(BlockGetter world, BlockPos pos, BlockState state) {
+        return state.is(Blocks.LEAF_LITTER) && state.getFluidState().isEmpty()
+            && state.getCollisionShape(world, pos).isEmpty();
     }
 
     @Override

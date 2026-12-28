@@ -24,7 +24,7 @@ final class IceGeneration {
     static void generate(ServerLevel level, LevelChunk chunk) {
         var pos = chunk.getPos();
         var random = new SplittableRandom(level.getSeed() ^ pos.pack() ^ 0x735c8c8fd12039b7L);
-        if (random.nextInt(CHANCE_DENOMINATOR) != 0) return;
+        if (random.nextInt(CHANCE_DENOMINATOR) >= GenerationRates.forWorld(level).iceTickets) return;
         var biomes = level.getBiomeManager().withDifferentSource(chunk);
         var ice = CreeperDiversity.MIMICS.get(Blocks.PACKED_ICE);
         BlockPos chosen = null;
