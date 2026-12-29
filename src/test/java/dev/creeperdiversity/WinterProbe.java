@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -87,6 +89,9 @@ final class WinterProbe {
         }
         var mob = EntityTypes.CREEPER.create(level, EntitySpawnReason.COMMAND);
         mob.setCustomName(net.minecraft.network.chat.Component.literal("Frost"));
+        mob.setPersistenceRequired();
+        mob.setHealth(1);
+        check(!mob.canFreeze(), "ordinary creeper frost immunity");
         mob.setPos(8.5, 228, 8.5);
         for (int i = 0; i < 139; i++) level.tickNonPassenger(mob);
         mob.setPos(8.5, 233, 8.5);
@@ -98,13 +103,14 @@ final class WinterProbe {
             if (i == 139 || i == 140 || i == 439)
                 check(save(mob).getIntOr(key, 0) == i, "continuous contact " + i + " " + mob.position());
         }
-        check(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN) == null, "not early");
+        check(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN) == null
+            && mob.getHealth() == 1 && mob.getTicksFrozen() == 0, "no frost damage or early heal");
         mob.setPos(8.5, 233, 8.5);
         level.tickNonPassenger(mob);
         check(!save(mob).contains(key) && ((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN) == null,
             "cancel at 439");
         mob.setPos(8.5, 228, 8.5);
-        mob.setHealth(mob.getMaxHealth());
+        mob.addEffect(new MobEffectInstance(MobEffects.SPEED, 1000, 1));
         for (int i = 0; i < 200; i++) level.tickNonPassenger(mob);
         var saved = save(mob);
         check(saved.getIntOr(key, 0) == 200, "progress persisted");
@@ -114,27 +120,44 @@ final class WinterProbe {
         mob = EntityTypes.CREEPER.create(level, EntitySpawnReason.LOAD);
         mob.load(net.minecraft.world.level.storage.TagValueInput.create(
             net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), saved));
-        for (int i = 200; i < 439; i++) level.tickNonPassenger(mob);
-        check(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN) == null, "reloaded not early");
+        for (int i = 200; i < 425; i++) level.tickNonPassenger(mob);
         mob.ignite();
-        float health = mob.getHealth();
+        for (int i = 425; i < 439; i++) level.tickNonPassenger(mob);
+        check(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN) == null
+            && mob.getHealth() == 1 && mob.isPowered() && mob.isIgnited() && mob.getSwelling(1) > 0,
+            "charged, injured and mid-fuse at tick 439");
         level.tickNonPassenger(mob);
         check(Variant.PACKED_ICE.id.equals(((AttachmentTarget) mob).getAttached(CreeperDiversity.SKIN))
-            && !save(mob).contains(key) && mob.getUUID().equals(id) && mob.isIgnited()
-            && mob.getCustomName().getString().equals("Frost") && mob.isPowered() && mob.isAlive()
-            && mob.getHealth() <= health && mob.getHealth() >= health - 1,
-            "converted at 440, original entity and fuse");
+            && !save(mob).contains(key) && mob.getUUID().equals(id) && mob.isPersistenceRequired()
+            && mob.getCustomName().getString().equals("Frost") && mob.isAlive()
+            && mob.getEffect(MobEffects.SPEED).getAmplifier() == 1
+            && mob.getEffect(MobEffects.SPEED).getDuration() == 560, "preserved identity and effects");
+        check(mob.getHealth() == mob.getMaxHealth() && !mob.isPowered() && !mob.isIgnited()
+            && mob.getSwellDir() == -1 && mob.getSwelling(0) == 0 && mob.getSwelling(1) == 0,
+            "heal and disarm at tick 440");
+        for (int i = 0; i < 240; i++) level.tickNonPassenger(mob);
+        check(!mob.canFreeze() && mob.getHealth() == mob.getMaxHealth() && mob.getTicksFrozen() == 0
+            && mob.isAlive() && !mob.isIgnited(), "ice survives in snow without a stale fuse");
+        mob.ignite();
+        level.tickNonPassenger(mob);
+        check(mob.getSwelling(1) > 0 && mob.getSwelling(0) == 0, "fresh ignition starts at zero");
         mob.discard();
         for (var variant : Variant.values()) {
             var other = EntityTypes.CREEPER.create(level, EntitySpawnReason.COMMAND);
             other.setPos(8.5, p.getY(), 8.5);
             ((AttachmentTarget) other).setAttached(CreeperDiversity.SKIN, variant.id);
+            check(other.canFreeze() == (variant != Variant.PACKED_ICE), "freeze rule " + variant);
             level.tickNonPassenger(other);
             check(other.isInPowderSnow && !save(other).contains(key)
                 && variant.id.equals(((AttachmentTarget) other).getAttached(CreeperDiversity.SKIN)), "exclude " + variant);
+            if (variant == Variant.STONE) {
+                for (int i = 0; i < 200; i++) level.tickNonPassenger(other);
+                check(other.getHealth() < other.getMaxHealth(), "stone still takes freeze damage");
+            }
             other.discard();
         }
-        System.out.println("PASS powder snow 139/140/439, interruption, reload at 200, conversion at 440, name, UUID, charge, ignition, 39 exclusions");
+        System.out.println("PASS powder snow 139/140/439, interruption, reload at 200, conversion at 440,"
+            + " preserved name/UUID/persistence/effects, full health, charge and fuse reset, frost immunity, 39 exclusions");
     }
 
     private static List<BlockPos> find(ServerLevel level, BoundingBox box) {
