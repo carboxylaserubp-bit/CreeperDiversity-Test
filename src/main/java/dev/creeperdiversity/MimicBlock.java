@@ -58,6 +58,14 @@ public class MimicBlock extends HorizontalDirectionalBlock {
             return feet.isAir() || (feet.is(Blocks.SNOW)
                 && feet.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) == 1);
         }
+        if (variant.isObsidian()) {
+            // A player may have built a working portal against the base since generation.
+            for (Direction d : Direction.values()) {
+                var neighbor = top.below().relative(d);
+                if (world instanceof ServerLevel level && !level.isLoaded(neighbor)) return false;
+                if (world.getBlockState(neighbor).is(Blocks.NETHER_PORTAL)) return false;
+            }
+        }
         return open(world, top, side);
     }
 
@@ -91,7 +99,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
     }
 
     boolean matchesBase(BlockState state, BlockState lower) {
-        return lower.is(variant.base);
+        return lower.is(variant.base) || (variant == Variant.CRYING_OBSIDIAN && lower.is(Blocks.OBSIDIAN));
     }
 
     boolean awaken(BlockState state, ServerLevel level, BlockPos top) {
@@ -145,7 +153,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         }
         // Notify supports only once the complete two-block opening exists.
         for (BlockPos pos : new BlockPos[]{top, base}) {
-            level.updateNeighborsAt(pos, pos.equals(top) ? this : variant.base);
+            level.updateNeighborsAt(pos, pos.equals(top) ? this : lower.getBlock());
             air.updateNeighbourShapes(level, pos, UPDATE_ALL);
         }
         // A short step into the opening. Fuse timing and target selection remain vanilla.

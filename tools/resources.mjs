@@ -33,6 +33,8 @@ const rocks = {
   azalea_leaves: "杜鹃树叶",
   packed_ice: "浮冰",
   air: "空气",
+  obsidian: "黑曜石",
+  crying_obsidian: "哭泣的黑曜石",
   flowering_azalea_leaves: "盛开的杜鹃树叶"
 };
 const ns = "creeperdiversity";
@@ -188,6 +190,10 @@ for (const [rock, zh] of Object.entries(rocks)) {
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});
+for (const tag of ["needs_diamond_tool", "dragon_immune"]) {
+  output("data/minecraft/tags/block/" + tag, {replace: false,
+    values: [ns + ":obsidian_creeper", ns + ":crying_obsidian_creeper"]});
+}
 for (const tag of ["mineable/shovel", "supports_vegetation"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false, values: [ns + ":grass_block_creeper"]});
 }

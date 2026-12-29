@@ -2,6 +2,7 @@ package dev.creeperdiversity.client.mixin;
 
 import dev.creeperdiversity.CreeperDiversity;
 import dev.creeperdiversity.GrassCrown;
+import dev.creeperdiversity.Variant;
 import dev.creeperdiversity.client.RockSkins;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
@@ -24,6 +25,9 @@ abstract class CreeperRendererMixin {
         String crown = ((AttachmentTarget) creeper).getAttachedOrElse(CreeperDiversity.CROWN, "");
         int grassColor = ((AttachmentTarget) creeper).getAttachedOrElse(
             CreeperDiversity.GRASS_COLOR, GrassCrown.DEFAULT_COLOR);
+        if (Variant.CRYING_OBSIDIAN.id.equals(skin)) {
+            state.lightCoords = net.minecraft.util.LightCoordsUtil.lightCoordsWithEmission(state.lightCoords, 10);
+        }
         ((FabricRenderState) state).setData(RockSkins.ROCK, skin);
         ((FabricRenderState) state).setData(RockSkins.CROWN, crown);
         ((FabricRenderState) state).setData(RockSkins.GRASS_COLOR, grassColor);

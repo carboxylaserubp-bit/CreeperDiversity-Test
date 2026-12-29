@@ -62,6 +62,7 @@ public final class CreeperDiversity implements ModInitializer {
             var key = ResourceKey.create(Registries.BLOCK, id(name + "_creeper"));
             var properties = BlockBehaviour.Properties.ofFullCopy(rock)
                 .overrideLootTable(rock.getLootTable()).setId(key);
+            if (variant == Variant.CRYING_OBSIDIAN) properties.lightLevel(state -> 10);
             Block block;
             if (variant == Variant.AIR) {
                 AIR_FACE = new AirMimicBlock(BlockBehaviour.Properties.of().setId(key).noCollision()

@@ -182,6 +182,6 @@ public final class AssetTest {
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 37 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 39 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

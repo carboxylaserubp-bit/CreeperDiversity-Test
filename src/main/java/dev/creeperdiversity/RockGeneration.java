@@ -52,7 +52,7 @@ final class RockGeneration {
                     var base = feet.relative(side.getOpposite());
                     var mimic = CreeperDiversity.MIMICS.get(chunk.getBlockState(base).getBlock());
                     if (mimic == null || mimic.variant.isLog() || mimic.variant == Variant.GRASS ||
-                            mimic.variant == Variant.PACKED_ICE ||
+                            mimic.variant == Variant.PACKED_ICE || mimic.variant.isObsidian() ||
                             chunk.getBlockState(base.above()).getBlock() != mimic.variant.material) continue;
                     if (!chunk.getBlockState(base.below()).isFaceSturdy(chunk, base.below(), Direction.UP)) continue;
                     // Eliminate sealed pockets and one-block-deep recesses.

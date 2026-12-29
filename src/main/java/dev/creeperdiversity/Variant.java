@@ -36,7 +36,9 @@ public enum Variant {
     AZALEA_LEAVES(Blocks.AZALEA_LEAVES, Blocks.AIR, 4),
     FLOWERING_AZALEA_LEAVES(Blocks.FLOWERING_AZALEA_LEAVES, Blocks.AIR, 4),
     PACKED_ICE(Blocks.PACKED_ICE, Blocks.PACKED_ICE, 5),
-    AIR(Blocks.AIR, Blocks.AIR, 4);
+    AIR(Blocks.AIR, Blocks.AIR, 4),
+    OBSIDIAN(Blocks.OBSIDIAN, Blocks.OBSIDIAN, 5),
+    CRYING_OBSIDIAN(Blocks.CRYING_OBSIDIAN, Blocks.CRYING_OBSIDIAN, 5);
 
     public final Block material;
     public final Block base;
@@ -47,6 +49,8 @@ public enum Variant {
     Variant(Block log, Block stripped) {
         this(log, log, 5, stripped);
     }
+
+    public boolean isObsidian() { return this == OBSIDIAN || this == CRYING_OBSIDIAN; }
 
     public boolean isLeaf() { return material instanceof net.minecraft.world.level.block.LeavesBlock; }
 
