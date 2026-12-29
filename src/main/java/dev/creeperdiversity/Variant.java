@@ -38,7 +38,8 @@ public enum Variant {
     PACKED_ICE(Blocks.PACKED_ICE, Blocks.PACKED_ICE, 5),
     AIR(Blocks.AIR, Blocks.AIR, 4),
     OBSIDIAN(Blocks.OBSIDIAN, Blocks.OBSIDIAN, 5),
-    CRYING_OBSIDIAN(Blocks.CRYING_OBSIDIAN, Blocks.CRYING_OBSIDIAN, 5);
+    CRYING_OBSIDIAN(Blocks.CRYING_OBSIDIAN, Blocks.CRYING_OBSIDIAN, 5),
+    CACTUS(Blocks.CACTUS, Blocks.CACTUS, 5);
 
     public final Block material;
     public final Block base;

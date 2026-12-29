@@ -33,6 +33,7 @@ const rocks = {
   azalea_leaves: "杜鹃树叶",
   packed_ice: "浮冰",
   air: "空气",
+  cactus: "仙人掌",
   obsidian: "黑曜石",
   crying_obsidian: "哭泣的黑曜石",
   flowering_azalea_leaves: "盛开的杜鹃树叶"
@@ -104,6 +105,16 @@ for (const [rock, zh] of Object.entries(rocks)) {
     asset("models/block/" + id, {parent:"minecraft:block/block",
       textures:{particle:"minecraft:block/gray_concrete", ink:"minecraft:block/gray_concrete"},
       elements:pixels});
+  } else if (rock === "cactus") {
+    // Match the inset sides while keeping the full top and bottom textures.
+    const skin = side + "_side";
+    const panel = (from, to, directions) => ({from, to, faces: Object.fromEntries(
+      directions.map(d => [d, {texture:"#side", uv:[0,0,16,16]}]))});
+    const ink = mask.map(m => ({...m, from:[m.from[0],m.from[1],.975], to:[m.to[0],m.to[1],1]}));
+    asset("models/block/" + id, {parent:"minecraft:block/block",
+      textures:{particle:skin, side:skin, up:side+"_top", down:side+"_bottom"},
+      elements:[{from:[0,0,0],to:[16,16,16],faces:{up:faces.up,down:faces.down}},
+        panel([0,0,1],[16,16,15],["north","south"]), panel([1,0,0],[15,16,16],["west","east"]), ...ink]});
   } else if (leaf) {
     leaves.push(ns + ":" + id);
     const canopy = Object.fromEntries(Object.entries(faces).map(([name, face]) =>
@@ -186,9 +197,10 @@ for (const [rock, zh] of Object.entries(rocks)) {
   const png = join(root, "assets", ns, "textures/item", eggId + ".png");
   mkdirSync(dirname(png), {recursive: true});
   writeFileSync(png, egg(rock));
-  if (rock !== "air" && !grass && !log && !leaf) values.push(ns + ":" + id);
+  if (rock !== "air" && rock !== "cactus" && !grass && !log && !leaf) values.push(ns + ":" + id);
 }
 for (const [lang, entries] of Object.entries(names)) asset("lang/" + lang, entries);
+output("data/minecraft/tags/block/support_override_cactus_flower", {replace:false, values:[ns + ":cactus_creeper"]});
 output("data/minecraft/tags/block/mineable/pickaxe", {replace: false, values});
 for (const tag of ["needs_diamond_tool", "dragon_immune"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false,

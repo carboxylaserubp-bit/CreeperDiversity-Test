@@ -42,7 +42,8 @@ const colors = {
   flowering_azalea_leaves: [0x638339, 0x3c531f, 0xe992ed],
   packed_ice: [0x94b6ef, 0x527cc8, 0xe9faff],
   obsidian: [0x42365f, 0x221d38, 0x776599],
-  crying_obsidian: [0x642ca1, 0x2b194c, 0xd385ff]
+  crying_obsidian: [0x642ca1, 0x2b194c, 0xd385ff],
+  cactus: [0x539531, 0x285021, 0x99c861]
 };
 const rows = [
   "................",

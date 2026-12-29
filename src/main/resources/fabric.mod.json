@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "creeperdiversity",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "name": "CreeperDiversity",
-  "description": "Vanilla creeper ambushes in cave walls, grassy and snowy hillsides, tree trunks, leafy canopies, exposed packed ice, ruined portals and End spikes. Snowy biomes and powder snow can produce packed ice creepers. Optional manually placed air faces.",
+  "description": "Vanilla creeper ambushes in cave walls, grassy and snowy hillsides, tree trunks, leafy canopies, exposed packed ice, ruined portals, End spikes and desert cacti. Snowy biomes and powder snow can produce packed ice creepers. Optional manually placed air faces.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.creeperdiversity.CreeperDiversity"],

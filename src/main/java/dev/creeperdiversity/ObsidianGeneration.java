@@ -1,5 +1,6 @@
 package dev.creeperdiversity;
 
+import java.util.ArrayList;
 import java.util.SplittableRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,48 +30,48 @@ public final class ObsidianGeneration {
         var box = template.getBoundingBox(settings, origin);
         if (!chunk.contains(box.getCenter()) || !world.getCenter().equals(chunk)) return;
         var random = new SplittableRandom(world.getSeed() ^ box.getCenter().asLong() ^ 0x6932cc5617e92bb1L);
-        if (random.nextInt(100) >= (nether ? 35 : 30)) return;
+        if (random.nextInt(100) >= (nether ? 90 : 80)) return;
         if (box.getXSpan() > 24 || box.getZSpan() > 24 || box.getYSpan() > 32) return;
-        var frame = BoundingBox.encapsulatingPositions(template.filterBlocks(origin, settings, Blocks.OBSIDIAN)
-            .stream().map(info -> info.pos()).toList());
-        if (frame.isEmpty()) return;
-        rubble(world, box, frame.get(), random);
+        rubble(world, box, random);
     }
 
-    // Add a detached fragment. Never replace a template block or fill a missing frame corner.
-    static void rubble(ServerLevelAccessor world, BoundingBox box, BoundingBox frame, SplittableRandom random) {
-        Site chosen = null;
-        int seen = 0;
-        for (var floor : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            var state = world.getBlockState(floor);
-            if (state.is(Blocks.NETHER_PORTAL) || state.getBlock() instanceof MimicBlock m && m.variant.isObsidian()) return;
-            if (!state.is(Blocks.NETHERRACK)) continue;
-            int x = floor.getX(), z = floor.getZ();
-            if (frame.intersects(x - 1, z - 1, x + 1, z + 1)) continue;
-            var base = floor.above();
-            var top = base.above();
-            if (!box.isInside(top) || !world.getBlockState(base).isAir()
-                    || !world.getBlockState(top).isAir() || !world.getBlockState(top.above()).isAir()) continue;
-            if (world instanceof WorldGenRegion region && !region.isWithinWriteZone(top)) continue;
-            boolean clear = true;
-            for (var d : Direction.Plane.HORIZONTAL) {
-                var neighbor = base.relative(d);
-                var next = world.getBlockState(neighbor);
-                if (!next.getFluidState().isEmpty() || next.hasBlockEntity() || next.is(Blocks.OBSIDIAN)
-                        || next.is(Blocks.CRYING_OBSIDIAN) || next.is(Blocks.NETHER_PORTAL)) clear = false;
-            }
-            if (!clear) continue;
-            for (var side : Direction.Plane.HORIZONTAL) {
-                if (path(world, top, side) && random.nextInt(++seen) == 0) chosen = new Site(top, side);
+    // Prefer a real upright in the ruin. Only add a fragment if no upright has an exit.
+    static void rubble(ServerLevelAccessor world, BoundingBox box, SplittableRandom random) {
+        Site upright = null, fragment = null;
+        int pairs = 0, gaps = 0;
+        for (var p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            var state = world.getBlockState(p);
+            if (state.getBlock() instanceof MimicBlock m && m.variant.isObsidian()) return;
+            if (world instanceof WorldGenRegion region && !region.isWithinWriteZone(p)) continue;
+            if (state.is(Blocks.OBSIDIAN) || state.is(Blocks.CRYING_OBSIDIAN)) {
+                var base = p.below();
+                var lower = world.getBlockState(base);
+                if (!box.isInside(base) || !(lower.is(Blocks.OBSIDIAN)
+                        || (state.is(Blocks.CRYING_OBSIDIAN) && lower.is(Blocks.CRYING_OBSIDIAN)))) continue;
+                if (!world.getBlockState(p.below(2)).isFaceSturdy(world, p.below(2), Direction.UP)) continue;
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    if (path(world, p, side) && random.nextInt(++pairs) == 0)
+                        upright = new Site(p.immutable(), side);
+                }
+            } else if (upright == null && state.is(Blocks.NETHERRACK)) {
+                var top = p.above(2);
+                if (!box.isInside(top) || !world.getBlockState(p.above()).isAir()
+                        || !world.getBlockState(top).isAir() || !world.getBlockState(top.above()).isAir()) continue;
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    if (path(world, top, side) && random.nextInt(++gaps) == 0) fragment = new Site(top, side);
+                }
             }
         }
-        if (chosen == null) return;
-        var variant = random.nextBoolean() ? Variant.CRYING_OBSIDIAN : Variant.OBSIDIAN;
-        var base = chosen.top.below();
-        var old = world.getBlockState(base);
-        if (!old.isAir() || !world.getBlockState(chosen.top).isAir()) return;
-        if (!world.setBlock(base, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_CLIENTS)) return;
-        if (!place(world, chosen, variant)) world.setBlock(base, old, Block.UPDATE_CLIENTS);
+        if (upright != null) {
+            place(world, upright, world.getBlockState(upright.top).is(Blocks.CRYING_OBSIDIAN)
+                ? Variant.CRYING_OBSIDIAN : Variant.OBSIDIAN);
+        } else if (fragment != null) {
+            var variant = random.nextBoolean() ? Variant.CRYING_OBSIDIAN : Variant.OBSIDIAN;
+            var base = fragment.top.below();
+            var old = world.getBlockState(base);
+            if (!world.setBlock(base, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_CLIENTS)) return;
+            if (!place(world, fragment, variant)) world.setBlock(base, old, Block.UPDATE_CLIENTS);
+        }
     }
 
     public static void spike(ServerLevelAccessor world, EndSpike spike) {
@@ -81,13 +82,12 @@ public final class ObsidianGeneration {
         long cycle = world instanceof WorldGenRegion ? 0 : level.getGameTime();
         long key = new BlockPos(spike.getCenterX(), 0, spike.getCenterZ()).asLong();
         var random = new SplittableRandom(level.getSeed() ^ key ^ cycle ^ 0x26123c72a7b426a3L);
-        if (random.nextInt(100) < 15) flank(world, spike, random);
+        if (random.nextInt(100) < 70) flank(world, spike, random);
     }
 
     static void flank(ServerLevelAccessor world, EndSpike spike, SplittableRandom random) {
         int r = spike.getRadius();
-        int seen = 0;
-        Site chosen = null;
+        var candidates = new ArrayList<Site>();
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (dx * dx + dz * dz > r * r + 1) continue;
             for (int y = 46; y <= Math.min(72, spike.getHeight() - 8); y++) {
@@ -99,11 +99,20 @@ public final class ObsidianGeneration {
                 for (var side : Direction.Plane.HORIZONTAL) {
                     int x = dx + side.getStepX(), z = dz + side.getStepZ();
                     if (x * x + z * z <= r * r + 1 || !world.getBlockState(top.relative(side).below(2)).is(Blocks.END_STONE)) continue;
-                    if (path(world, top, side) && random.nextInt(++seen) == 0) chosen = new Site(top, side);
+                    if (path(world, top, side)) candidates.add(new Site(top, side));
                 }
             }
         }
-        if (chosen != null) place(world, chosen, Variant.OBSIDIAN);
+        // Spread ambushes around the pillar. On narrow columns prefer the opposite side.
+        int limit = r >= 4 ? 3 : 2;
+        for (int i = 0; i < limit && !candidates.isEmpty(); i++) {
+            var chosen = candidates.get(random.nextInt(candidates.size()));
+            if (!place(world, chosen, Variant.OBSIDIAN)) return;
+            candidates.removeIf(other -> {
+                int dx = other.top.getX() - chosen.top.getX(), dz = other.top.getZ() - chosen.top.getZ();
+                return other.side == chosen.side || dx * dx + dz * dz < 16;
+            });
+        }
     }
 
     private static boolean path(ServerLevelAccessor world, BlockPos top, Direction side) {

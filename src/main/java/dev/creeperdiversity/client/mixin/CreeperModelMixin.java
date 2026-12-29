@@ -53,7 +53,9 @@ abstract class CreeperModelMixin {
         var cap = head.getChild("cd_snow");
         cap.visible = snowy;
         cap.yScale = grass ? 1f : .75f;
-        boolean show = grass && !snowy;
+        boolean flower = Variant.CACTUS.id.equals(skin)
+            && "cactus_flower".equals(((FabricRenderState) state).getData(RockSkins.CROWN));
+        boolean show = (grass && !snowy) || flower;
         head.getChild("cd_leaves").visible = skin != null && skin.endsWith("_log");
         head.getChild("cd_grass_0").visible = show;
         head.getChild("cd_grass_1").visible = show;

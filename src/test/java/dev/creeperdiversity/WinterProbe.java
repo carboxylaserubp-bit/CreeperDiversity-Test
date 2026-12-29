@@ -44,30 +44,23 @@ final class WinterProbe {
             && crying.matchesBase(crying.defaultBlockState(), normal)
             && crying.matchesBase(crying.defaultBlockState(), tears), "asymmetric base rule");
         var box = new BoundingBox(11, 198, 4, 20, 204, 12);
-        var frame = new BoundingBox(12, 199, 6, 12, 203, 10);
         for (int x = 11; x <= 20; x++) for (int z = 4; z <= 12; z++)
             level.setBlock(new BlockPos(x,198,z), Blocks.NETHERRACK.defaultBlockState(), Block.UPDATE_CLIENTS);
         var upright = new BlockPos(12,199,6);
         level.setBlock(upright, normal, Block.UPDATE_CLIENTS);
         level.setBlock(upright.above(), tears, Block.UPDATE_CLIENTS);
-        var portal = new BlockPos(12,199,7);
-        level.setBlock(portal, Blocks.NETHER_PORTAL.defaultBlockState(), Block.UPDATE_CLIENTS);
-        ObsidianGeneration.rubble(level, box, frame, new SplittableRandom(1));
-        check(find(level, box).isEmpty(), "leave active portal alone");
-        level.setBlock(portal, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        for (int i = 0; i < 4; i++) ObsidianGeneration.rubble(level, box, frame, new SplittableRandom(i));
+        for (int i = 0; i < 4; i++) ObsidianGeneration.rubble(level, box, new SplittableRandom(i));
         var sites = find(level, box);
-        check(sites.size() == 1 && level.getBlockState(upright) == normal
-            && level.getBlockState(upright.above()) == tears, "cross chunk placement and frame");
-        var site = sites.getFirst();
-        check(site.getX() > 13 && level.getBlockState(site.below()) == normal, "detached column");
-        var state = level.getBlockState(site);
-        var behind = site.below().relative(state.getValue(MimicBlock.FACING).getOpposite());
-        level.setBlock(behind, Blocks.NETHER_PORTAL.defaultBlockState(), Block.UPDATE_CLIENTS);
-        check(!((MimicBlock) state.getBlock()).awaken(state, level, site)
-            && level.getBlockState(site) == state && level.getBlockState(site.below()) == normal,
-            "portal built after placement");
-        System.out.println("PASS obsidian mining, light, resistance, asymmetric bases, portal protection and deduplication");
+        check(sites.size() == 1 && sites.getFirst().equals(upright.above())
+            && level.getBlockState(upright) == normal && level.getBlockState(upright.above()).is(crying),
+            "reuse the crying upright across chunk borders exactly once");
+        level.setBlock(upright.above(), normal, Block.UPDATE_CLIENTS);
+        ObsidianGeneration.rubble(level, box, new SplittableRandom(8));
+        check(level.getBlockState(upright.above()).is(plain), "ordinary upright");
+        level.setBlock(upright.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        ObsidianGeneration.rubble(level, box, new SplittableRandom(9));
+        check(find(level, box).size() == 1, "fallback fragment");
+        System.out.println("PASS obsidian mining, light, resistance, asymmetric bases, ruin uprights and fallback");
         snow(level);
         powder(level);
     }
@@ -157,7 +150,7 @@ final class WinterProbe {
             other.discard();
         }
         System.out.println("PASS powder snow 139/140/439, interruption, reload at 200, conversion at 440,"
-            + " preserved name/UUID/persistence/effects, full health, charge and fuse reset, frost immunity, 39 exclusions");
+            + " preserved name/UUID/persistence/effects, full health, charge and fuse reset, frost immunity, 40 exclusions");
     }
 
     private static List<BlockPos> find(ServerLevel level, BoundingBox box) {

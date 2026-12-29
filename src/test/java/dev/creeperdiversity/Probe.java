@@ -42,7 +42,7 @@ public final class Probe {
             .getMethod("postFreeze").invoke(null);
         Class.forName("net.minecraft.client.renderer.entity.CreeperRenderer");
         dev.creeperdiversity.client.AssetTest.run();
-        check(CreeperDiversity.MIMICS.size() == 24 && CreeperDiversity.LEAVES.size() == 14, "registry");
+        check(CreeperDiversity.MIMICS.size() == 25 && CreeperDiversity.LEAVES.size() == 14, "registry");
         var stone = CreeperDiversity.MIMICS.get(Blocks.STONE);
         check(stone.triggers(GameType.SURVIVAL, 36) && stone.triggers(GameType.CREATIVE, 0)
             && !stone.triggers(GameType.SURVIVAL, 36.01)
@@ -57,6 +57,10 @@ public final class Probe {
         var init = GameTestServer.class.getDeclaredMethod("initServer");
         init.setAccessible(true);
         init.invoke(server);
+        if ("1".equals(System.getenv("CD_CACTUS_SURVEY"))) {
+            CactusProbe.survey(server.overworld());
+            return;
+        }
         if ("1".equals(System.getenv("CD_STRUCTURE_SURVEY"))) {
             StructureSurvey.run(server.overworld());
             return;
@@ -105,6 +109,7 @@ public final class Probe {
         }
         iceWalls(server.overworld());
         WinterProbe.run(server.overworld());
+        CactusProbe.run(server.overworld());
         System.out.println("PASS CreeperDiversity");
     }
 
@@ -331,7 +336,7 @@ public final class Probe {
         var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(CreeperDiversity.TAB);
         tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
             level.enabledFeatures(), true, level.registryAccess()));
-        check(tab.getDisplayItems().size() == 78, "creative tab");
+        check(tab.getDisplayItems().size() == 80, "creative tab");
         check(net.minecraft.world.item.SpawnEggItem.byId(EntityTypes.CREEPER).orElseThrow().value()
             == Items.CREEPER_SPAWN_EGG, "vanilla egg lookup unchanged");
         var pos = new BlockPos(8, 160, 8);
@@ -351,7 +356,7 @@ public final class Probe {
                 "egg default crown");
             mob.discard();
         }
-        System.out.println("PASS 78 creative entries, 39 egg spawns and vanilla lookup");
+        System.out.println("PASS 80 creative entries, 40 egg spawns and vanilla lookup");
     }
 
     private static void survey(ServerLevel level) {
@@ -363,7 +368,8 @@ public final class Probe {
             if (!chunk.getAllStarts().isEmpty()) starts++;
             int before = found[0], grassy = found[3];
             chunk.findBlocks(s -> s.getBlock() instanceof MimicBlock, (pos, state) -> {
-                if (((MimicBlock) state.getBlock()).variant == Variant.PACKED_ICE
+                if (((MimicBlock) state.getBlock()).variant == Variant.CACTUS
+                        || ((MimicBlock) state.getBlock()).variant == Variant.PACKED_ICE
                         || ((MimicBlock) state.getBlock()).variant.isObsidian()) return;
                 if (((MimicBlock) state.getBlock()).variant.isLog()) {
                     found[4]++;
@@ -415,7 +421,7 @@ public final class Probe {
                         level.getBiome(pos).unwrapKey().orElseThrow().identifier().getPath());
                 } else if (block instanceof GrassMimicBlock) n[4]++;
                 else if (block == CreeperDiversity.AIR_FACE) throw new AssertionError("wild air face");
-                else if (block instanceof MimicBlock m && !m.variant.isObsidian() && m.variant != Variant.PACKED_ICE) n[5]++;
+                else if (block instanceof MimicBlock m && !m.variant.isObsidian() && m.variant != Variant.CACTUS && m.variant != Variant.PACKED_ICE) n[5]++;
             });
         }
         System.out.println("SURFACE " + biomes);
@@ -961,7 +967,10 @@ public final class Probe {
         check(level.isPositionEntityTicking(top), "test chunk is ticking");
         for (var mimic : CreeperDiversity.MIMICS.values()) {
             var state = mimic.defaultBlockState();
-            check(state.is(mimic.variant.isLog() ? BlockTags.MINEABLE_WITH_AXE : mimic.variant == Variant.GRASS ? BlockTags.MINEABLE_WITH_SHOVEL : BlockTags.MINEABLE_WITH_PICKAXE), "tool " + mimic.variant.id);
+            if (mimic.variant == Variant.CACTUS) {
+                level.setBlockAndUpdate(base.below(), Blocks.SAND.defaultBlockState());
+                check(!state.is(BlockTags.MINEABLE_WITH_PICKAXE), "cactus tool");
+            } else check(state.is(mimic.variant.isLog() ? BlockTags.MINEABLE_WITH_AXE : mimic.variant == Variant.GRASS ? BlockTags.MINEABLE_WITH_SHOVEL : BlockTags.MINEABLE_WITH_PICKAXE), "tool " + mimic.variant.id);
             check(mimic.asItem() != Items.AIR, "block item " + mimic.variant.id);
             var loot = Block.getDrops(state, level, top, null, null, pick);
             var silkLoot = Block.getDrops(state, level, top, null, null, silk);

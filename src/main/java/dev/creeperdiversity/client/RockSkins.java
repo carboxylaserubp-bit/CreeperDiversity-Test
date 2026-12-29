@@ -67,13 +67,15 @@ public final class RockSkins implements ClientModInitializer {
             var classic = client.getResourcePackRepository().getPack("programmer_art");
             for (var mimic : CreeperDiversity.MIMICS.values()) {
                 boolean turf = mimic.variant == Variant.GRASS;
-                Identifier source = blockTexture(turf ? "dirt" : mimic.variant.id);
+                Identifier source = blockTexture(turf ? "dirt" : mimic.variant == Variant.CACTUS ? "cactus_side" : mimic.variant.id);
+                if (mimic.variant == Variant.CACTUS)
+                    registerCrowned(client.getTextureManager(), source, "cactus/flower", "cactus_flower");
                 if (mimic.variant.isLog()) {
-                    registerLog(client.getTextureManager(), source, mimic.variant.id, mimic.variant.leaves());
+                    registerCrowned(client.getTextureManager(), source, mimic.variant.id, mimic.variant.leaves());
                     if (mimic.variant == Variant.POPLAR) {
                         for (var color : new String[]{"yellow", "orange"}) {
                             String leaf = color + "_poplar_leaves";
-                            registerLog(client.getTextureManager(), source, mimic.variant.id + "/" + leaf, leaf);
+                            registerCrowned(client.getTextureManager(), source, mimic.variant.id + "/" + leaf, leaf);
                         }
                     }
                     continue;
@@ -168,7 +170,7 @@ public final class RockSkins implements ClientModInitializer {
         }
     }
 
-    private static void registerLog(TextureManager manager, Identifier bark, String key, String leaf) {
+    private static void registerCrowned(TextureManager manager, Identifier bark, String key, String leaf) {
         var id = CreeperDiversity.id("textures/entity/" + key + ".png");
         manager.registerAndLoad(id, new ReloadableTexture(bark) {
             @Override
@@ -178,7 +180,7 @@ public final class RockSkins implements ClientModInitializer {
                      var material = TextureContents.load(resources, bark);
                      var crown = TextureContents.load(resources, blockTexture(leaf))) {
                     return new TextureContents(compose(material.image(), grain.image(), null, crown.image(),
-                        0xffffff, leafTint(leaf), 1), null);
+                        0xffffff, "cactus_flower".equals(leaf) ? 0xffffff : leafTint(leaf), 1), null);
                 }
             }
         });
@@ -230,6 +232,7 @@ public final class RockSkins implements ClientModInitializer {
     }
 
     public static Identifier texture(String rock, String crown, int grassColor) {
+        if (Variant.CACTUS.id.equals(rock) && "cactus_flower".equals(crown)) return TEXTURES.get("cactus/flower");
         if (rock != null && rock.endsWith("_leaves") && GrassCrown.SNOW.id.equals(crown))
             return TEXTURES.get(rock + "/snow");
         if (Variant.POPLAR.id.equals(rock)

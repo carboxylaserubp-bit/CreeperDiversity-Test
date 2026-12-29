@@ -92,7 +92,7 @@ public final class AssetTest {
                 continue;
             }
             boolean grass = variant == dev.creeperdiversity.Variant.GRASS;
-            try (var source = image("block/" + (grass ? "dirt" : variant.id));
+            try (var source = image("block/" + (grass ? "dirt" : variant == dev.creeperdiversity.Variant.CACTUS ? "cactus_side" : variant.id));
                  var pattern = image("entity/creeper/creeper");
                  var lawn = grass ? image("block/grass_block_top") : null;
                  var tuft = grass ? image("block/short_grass") :
@@ -102,6 +102,21 @@ public final class AssetTest {
                     (skin.getPixel(10, 11) & 0xffffff) >= 0x202020) throw new AssertionError(variant.id);
                 if (grass && (skin.getPixel(32,0) >>> 24) != 0) throw new AssertionError("tuft cutout");
             }
+        }
+        try (var source = image("block/cactus_side"); var pattern = image("entity/creeper/creeper");
+             var flower = image("block/cactus_flower");
+             var skin = RockSkins.compose(source, pattern, null, flower, 0xffffff, 0xffffff, 1)) {
+            int pixels = 0;
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                int expected = flower.getPixel(x, y);
+                int actual = skin.getPixel(32 + x, y);
+                if ((actual >>> 24) != (expected >>> 24)) throw new AssertionError("cactus flower cutout");
+                if ((expected >>> 24) != 0) {
+                    if (actual != expected) throw new AssertionError("cactus flower tint");
+                    pixels++;
+                }
+            }
+            if (pixels == 0 || pixels == 256) throw new AssertionError("missing flower or transparency");
         }
         var crowns = new java.util.HashSet<Integer>();
         for (var crown : GrassCrown.values()) {
@@ -167,21 +182,22 @@ public final class AssetTest {
                 net.minecraft.client.model.geom.builders.CubeDeformation.NONE).bakeRoot());
         var state = new net.minecraft.client.renderer.entity.state.CreeperRenderState();
         var data = (net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState) state;
-        for (var style : new String[]{"grass_block", "snow", "oak_log", "stone", "poplar_log", "snow", "leaf_snow", "oak_leaves", "", "grass_block"}) {
+        for (var style : new String[]{"grass_block", "snow", "oak_log", "stone", "poplar_log", "snow", "leaf_snow", "oak_leaves", "cactus_flower", "cactus", "", "grass_block"}) {
             boolean snow = style.equals("snow") || style.equals("leaf_snow");
-            var id = style.equals("leaf_snow") ? "oak_leaves" : snow ? "grass_block" : style;
+            boolean flower = style.equals("cactus_flower");
+            var id = flower ? "cactus" : style.equals("leaf_snow") ? "oak_leaves" : snow ? "grass_block" : style;
             data.setData(RockSkins.ROCK, id);
-            data.setData(RockSkins.CROWN, snow ? "snow" : "");
+            data.setData(RockSkins.CROWN, snow ? "snow" : flower ? "cactus_flower" : "");
             model.setupAnim(state);
             if (model.root().getChild("head").getChild("cd_leaves").visible != id.endsWith("_log"))
                 throw new AssertionError("leaf visibility");
             if (model.root().getChild("head").getChild("cd_snow").visible != snow)
                 throw new AssertionError("snow visibility");
-            if (model.root().getChild("head").getChild("cd_grass_0").visible != style.equals("grass_block"))
+            if (model.root().getChild("head").getChild("cd_grass_0").visible != (flower || style.equals("grass_block")))
                 throw new AssertionError("grass visibility");
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");
-        System.out.println("PASS block models, 39 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
+        System.out.println("PASS block models, 40 distinct egg icons, six-tone skins and " + crowns.size() + " grass crowns");
     }
 }

@@ -58,14 +58,6 @@ public class MimicBlock extends HorizontalDirectionalBlock {
             return feet.isAir() || (feet.is(Blocks.SNOW)
                 && feet.getValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS) == 1);
         }
-        if (variant.isObsidian()) {
-            // A player may have built a working portal against the base since generation.
-            for (Direction d : Direction.values()) {
-                var neighbor = top.below().relative(d);
-                if (world instanceof ServerLevel level && !level.isLoaded(neighbor)) return false;
-                if (world.getBlockState(neighbor).is(Blocks.NETHER_PORTAL)) return false;
-            }
-        }
         return open(world, top, side);
     }
 
@@ -110,10 +102,15 @@ public class MimicBlock extends HorizontalDirectionalBlock {
                 !level.isLoaded(top.relative(side)) || !hasExit(level, top, side)) return false;
         var creeper = EntityTypes.CREEPER.create(level, EntitySpawnReason.TRIGGERED);
         if (creeper == null) return false;
-        creeper.snapTo(base.getX() + .5, base.getY(), base.getZ() + .5, side.toYRot(), 0);
+        boolean cactus = variant == Variant.CACTUS;
+        boolean flower = cactus && level.getBlockState(top.above()).is(Blocks.CACTUS_FLOWER);
+        // Step off a three-high cactus instead of spawning on the remaining spines.
+        var spawn = cactus && level.getBlockState(base.below()).is(Blocks.CACTUS) ? base.relative(side) : base;
+        creeper.snapTo(spawn.getX() + .5, spawn.getY(), spawn.getZ() + .5, side.toYRot(), 0);
         creeper.setYHeadRot(side.toYRot());
         creeper.setYBodyRot(side.toYRot());
         ((AttachmentTarget) creeper).setAttached(CreeperDiversity.SKIN, variant.id);
+        if (flower) ((AttachmentTarget) creeper).setAttached(CreeperDiversity.CROWN, "cactus_flower");
         if (variant == Variant.GRASS) {
             var crown = level.getBlockState(top.above()).is(Blocks.SNOW)
                 ? GrassCrown.SNOW : GrassCrown.pick(level, top, level.getRandom());
@@ -127,7 +124,8 @@ public class MimicBlock extends HorizontalDirectionalBlock {
         // after third-party spawn callbacks, before changing the world.
         if (!level.addFreshEntity(creeper)) return false;
         if (creeper.isRemoved() || level.getBlockState(top) != state || level.getBlockState(base) != lower
-                || !hasExit(level, top, side)) {
+                || !hasExit(level, top, side)
+                || (cactus && flower != level.getBlockState(top.above()).is(Blocks.CACTUS_FLOWER))) {
             creeper.discard();
             return false;
         }
@@ -150,6 +148,19 @@ public class MimicBlock extends HorizontalDirectionalBlock {
             if (level.getBlockState(top).isAir()) level.setBlockAndUpdate(top, state);
             creeper.discard();
             return false;
+        }
+        // Transfer a real blossom only after the two stem blocks were consumed.
+        // Remove it before support updates, so it cannot also drop an item.
+        if (flower) {
+            var cap = top.above();
+            if (!level.getBlockState(cap).is(Blocks.CACTUS_FLOWER) || !level.setBlock(cap, air, flags)) {
+                if (level.getBlockState(base).isAir()) level.setBlock(base, lower, flags);
+                if (level.getBlockState(top).isAir()) level.setBlockAndUpdate(top, state);
+                creeper.discard();
+                return false;
+            }
+            level.updateNeighborsAt(cap, Blocks.CACTUS_FLOWER);
+            air.updateNeighbourShapes(level, cap, UPDATE_ALL);
         }
         // Notify supports only once the complete two-block opening exists.
         for (BlockPos pos : new BlockPos[]{top, base}) {

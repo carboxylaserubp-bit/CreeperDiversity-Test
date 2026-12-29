@@ -73,7 +73,8 @@ public final class CreeperDiversity implements ModInitializer {
                 LEAVES.put(rock, leaf);
                 block = leaf;
             } else {
-                MimicBlock mimic = variant.isLog() ? new LogMimicBlock(properties, variant)
+                MimicBlock mimic = variant == Variant.CACTUS ? new CactusMimicBlock(properties)
+                    : variant.isLog() ? new LogMimicBlock(properties, variant)
                     : variant == Variant.GRASS ? new GrassMimicBlock(properties) : new MimicBlock(properties, variant);
                 MIMICS.put(rock, mimic);
                 block = mimic;
@@ -121,5 +122,6 @@ public final class CreeperDiversity implements ModInitializer {
         RockGeneration.generate(level, chunk);
         GrassGeneration.generate(level, chunk);
         IceGeneration.generate(level, chunk);
+        CactusGeneration.generate(level, chunk);
     }
 }

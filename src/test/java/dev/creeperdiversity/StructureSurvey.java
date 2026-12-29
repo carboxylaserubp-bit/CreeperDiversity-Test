@@ -56,15 +56,25 @@ final class StructureSurvey {
 
     private static int scan(ServerLevel level, BoundingBox box) {
         int found = 0;
+        var sites = new java.util.ArrayList<BlockPos>();
+        var faces = new java.util.HashSet<net.minecraft.core.Direction>();
         for (var p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
             var state = level.getBlockState(p);
             if (!(state.getBlock() instanceof MimicBlock m) || !m.variant.isObsidian()) continue;
-            check(level.getBlockState(p.below()).is(Blocks.OBSIDIAN), "structural base");
+            check(m.matchesBase(state, level.getBlockState(p.below())), "structural base");
+            if (level.dimension() == Level.END) {
+                check(faces.add(state.getValue(MimicBlock.FACING)), "distinct spike sides");
+                for (var site : sites) {
+                    int dx = site.getX() - p.getX(), dz = site.getZ() - p.getZ();
+                    check(dx * dx + dz * dz >= 16, "spike spacing");
+                }
+                sites.add(p.immutable());
+            }
             check(level.getBlockTicks().hasScheduledTick(p, m), "wild structural tick");
             System.out.println("WILD " + level.dimension().identifier() + " " + p + " " + state);
             found++;
         }
-        check(found <= 1, "one mimic per structure");
+        check(found <= (level.dimension() != Level.END ? 1 : box.getXSpan() >= 9 ? 3 : 2), "site cap");
         return found;
     }
 
@@ -72,15 +82,17 @@ final class StructureSurvey {
         natural(overworld);
         var server = overworld.getServer();
         var end = server.getLevel(Level.END);
-        int pillars = 0;
+        int pillars = 0, occupied = 0;
         for (var s : EndSpikeFeature.getSpikesForLevel(end)) {
             int x = s.getCenterX(), z = s.getCenterZ(), y = s.getHeight(), r = s.getRadius();
             end.getChunk(x >> 4, z >> 4);
             check(end.getBlockState(new BlockPos(x,y,z)).is(Blocks.BEDROCK), "pillar cap");
-            pillars += scan(end, new BoundingBox(x-r, 46, z-r, x+r, y, z+r));
+            int count = scan(end, new BoundingBox(x-r, 46, z-r, x+r, y, z+r));
+            pillars += count;
+            if (count > 0) occupied++;
         }
-        System.out.println("SURVEY natural End spikes " + pillars + "/10");
-        check(pillars > 0, "natural spike ambush");
+        System.out.println("SURVEY natural End spikes " + occupied + "/10, mimics " + pillars);
+        check(pillars > occupied, "multiple ambushes on at least one spike");
         for (var s : EndSpikeFeature.getSpikesForLevel(end)) {
             int x = s.getCenterX(), z = s.getCenterZ(), y = s.getHeight(), r = s.getRadius();
             var center = new BlockPos(x, y, z);
@@ -93,7 +105,7 @@ final class StructureSurvey {
         for (var level : java.util.List.of(overworld, server.getLevel(Level.NETHER))) {
             var seen = new HashSet<BlockPos>();
             int found = 0, portals = 0;
-            for (int i = 0; i < 24 && (i < 6 || found == 0); i++) {
+            for (int i = 0; i < 18; i++) {
                 var p = level.findNearestMapStructure(StructureTags.RUINED_PORTAL,
                     new BlockPos((i % 6) * 880, 65, (i / 6) * 880), 80, false);
                 if (p == null || !seen.add(p)) continue;
