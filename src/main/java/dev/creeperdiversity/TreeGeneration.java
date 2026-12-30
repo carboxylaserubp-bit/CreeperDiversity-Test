@@ -35,7 +35,7 @@ public final class TreeGeneration {
         Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA, Biomes.GROVE, Biomes.WINDSWEPT_FOREST);
 
     static int denominator(ResourceKey<Biome> biome) {
-        // Dense forests and unknown biomes keep the original conservative rate.
+        // Original denominators identify biome groups; GenerationRates applies difficulty.
         if (OPEN.contains(biome)) return 100;
         if (MEDIUM.contains(biome)) return 150;
         return 200;
@@ -62,14 +62,15 @@ public final class TreeGeneration {
         var random = new SplittableRandom(seed);
         if (wild) {
             int ticket = random.nextInt(600);
-            if (ticket % 50 != 0) return;
+            if (ticket % 25 != 0) return;
             // Only the rare candidate needs a biome lookup. Use the lowest trunk
             // position with stable tie-breaking, including trees across a border.
             var root = java.util.Collections.min(trunks);
             int rate = CONTROL_RATE != 0 ? CONTROL_RATE
                 : denominator(world.getBiome(root).unwrapKey().orElse(Biomes.THE_VOID));
-            var profile = CONTROL_RATE != 0 ? GenerationRates.EASY : GenerationRates.forWorld(level);
-            if (!profile.tree(ticket, rate)) return;
+            if (CONTROL_RATE != 0) {
+                if (ticket % CONTROL_RATE != 0) return;
+            } else if (!GenerationRates.forWorld(level).tree(ticket, rate)) return;
         } else if (random.nextInt(GROWN) != 0) return;
         placeTree(world, trunks, leaves, random);
     }
@@ -81,20 +82,43 @@ public final class TreeGeneration {
             : canopy(world, leaves, random) || place(world, trunks, random);
     }
 
+    // Prefer a clear approach while retaining the old one-block fallback on slopes.
+    // Only read generated terrain. Never request a live chunk beyond the tree.
+    static int approach(WorldGenLevel world, BlockPos feet, Direction side) {
+        for (int step = 1; step <= 3; step++) {
+            var p = feet.relative(side, step);
+            if (!world.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return step - 1;
+            var state = world.getBlockState(p);
+            if ((!state.isAir() && !passableGroundCover(world, p, state))
+                    || !world.getBlockState(p.above()).isAir()) return step - 1;
+            var floor = p.below();
+            if (!world.getBlockState(floor).isFaceSturdy(world, floor, Direction.UP)) return step - 1;
+        }
+        return 3;
+    }
+
     private static boolean canopy(WorldGenLevel world, Set<BlockPos> leaves, SplittableRandom random) {
         BlockPos chosen = null;
         BlockState disguise = null;
-        int sites = 0;
+        int sites = 0, best = -1;
         for (var pos : leaves.stream().sorted().toList()) {
             var state = world.getBlockState(pos);
             var mimic = CreeperDiversity.LEAVES.get(state.getBlock());
             if (mimic == null || state.getValue(LeafMimicBlock.PERSISTENT)
                     || state.getValue(LeafMimicBlock.WATERLOGGED) || state.getValue(LeafMimicBlock.DISTANCE) >= 7
                     || !world.getBlockState(pos.below()).isAir() || !world.ensureCanWrite(pos)
-                    || LeafMimicBlock.landing(world, pos) == null || world.getBiome(pos).is(Biomes.DEEP_DARK)) continue;
+                    || world.getBiome(pos).is(Biomes.DEEP_DARK)) continue;
+            var feet = LeafMimicBlock.landing(world, pos);
+            if (feet == null) continue;
             var chunk = world.getChunk(pos);
             if (!chunk.getAllReferences().isEmpty() || chunk.getAllStarts().values().stream().anyMatch(s -> s.isValid()))
                 continue;
+            int score = 0;
+            if (world instanceof WorldGenRegion) {
+                for (var side : Direction.Plane.HORIZONTAL) score += approach(world, feet, side);
+            }
+            if (score < best) continue;
+            if (score > best) { best = score; sites = 0; }
             if (random.nextInt(++sites) == 0) {
                 chosen = pos;
                 disguise = mimic.withPropertiesOf(state);
@@ -108,7 +132,7 @@ public final class TreeGeneration {
     static boolean place(WorldGenLevel world, Set<BlockPos> trunks, SplittableRandom random) {
         BlockPos chosen = null;
         BlockState disguise = null;
-        int sites = 0;
+        int sites = 0, best = -1;
         for (var base : trunks.stream().sorted().toList()) {
             var top = base.above();
             if (!trunks.contains(top)) continue;
@@ -127,6 +151,9 @@ public final class TreeGeneration {
                 var exit = ground.relative(face);
                 if (!world.hasChunk(exit.getX() >> 4, exit.getZ() >> 4) || !mimic.hasExit(world, top, face)
                         || !world.getBlockState(exit).isFaceSturdy(world, exit, Direction.UP)) continue;
+                int score = world instanceof WorldGenRegion ? approach(world, base, face) : 0;
+                if (score < best) continue;
+                if (score > best) { best = score; sites = 0; }
                 if (random.nextInt(++sites) == 0) {
                     chosen = top;
                     disguise = mimic.defaultBlockState().setValue(MimicBlock.FACING, face);

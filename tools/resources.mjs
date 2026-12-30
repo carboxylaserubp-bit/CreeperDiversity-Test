@@ -48,6 +48,13 @@ const asset = (name, obj) => output("assets/" + ns + "/" + name, obj);
 const face = readFileSync("src/main/java/dev/creeperdiversity/client/Face.java", "utf8");
 const lights = face.match(/LIGHT = \{([\d, ]+)\}/)[1].split(",").map(Number);
 const tints = lights.map(n => ({type: "minecraft:constant", value: 0xff000000 | n * 0x010101}));
+function mineralTints(name) {
+  const rgb = face.split(name + " = {")[1].split("}")[0].split(",").map(Number);
+  assert.equal(rgb.length, tints.length);
+  assert(rgb.every(Number.isInteger));
+  return rgb.map(value => ({type: "minecraft:constant", value: 0xff000000 | value}));
+}
+const minerals = new Map([["obsidian", mineralTints("OBSIDIAN")], ["crying_obsidian", mineralTints("CRYING")]]);
 const pattern = [...face.matchAll(/"([.0-9]{8})"/g)].map(match => match[1]);
 assert.equal(pattern.length, 8);
 const airMax = Number(face.match(/AIR_MAX_TONE = (\d+)/)[1]);
@@ -180,10 +187,16 @@ for (const [rock, zh] of Object.entries(rocks)) {
       variants["facing=" + face + ",snowy=" + snowy] = {model: model + (snowy ? "_snow" : ""), y:i*90};
     }
     asset("blockstates/" + id, {variants});
+  } else if (minerals.has(rock)) {
+    // A neutral texture keeps the six shades visible against very dark material.
+    const ink = mask.map(m => ({...m, faces:{north:{...m.faces.north, texture:"#ink"}}}));
+    asset("models/block/" + id, {parent: ns + ":block/mimic",
+      textures: {side, up, down, ink:"minecraft:block/snow"},
+      elements: [{from:[0,0,0], to:[16,16,16], faces}, ...ink]});
   } else asset("models/block/" + id, {parent: ns + ":block/mimic", textures: {side, up, down}});
   if (!log && !grass && !leaf) asset("blockstates/" + id, {variants: Object.fromEntries(sides.map((face, index) =>
     ["facing=" + face, {model, y: index * 90}]))});
-  asset("items/" + id, {model: {type: "minecraft:model", model: leaf ? ns + ":item/" + id : model, tints: rock === "air" ? [{type:"minecraft:constant",value:-16777216}] : leaf ? [...tints, {type:"minecraft:constant",value:0xff000000 | (leafColors[rock] ?? 0xffffff)}] : grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : tints}});
+  asset("items/" + id, {model: {type: "minecraft:model", model: leaf ? ns + ":item/" + id : model, tints: rock === "air" ? [{type:"minecraft:constant",value:-16777216}] : leaf ? [...tints, {type:"minecraft:constant",value:0xff000000 | (leafColors[rock] ?? 0xffffff)}] : grass ? [...tints, {type: "minecraft:grass", temperature: .5, downfall: 1}] : minerals.get(rock) ?? tints}});
   const key = "block." + ns + "." + id;
   names.zh_cn[key] = zh + "苦力怕方块";
   names.en_us[key] = rock.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()) + " Creeper Block";

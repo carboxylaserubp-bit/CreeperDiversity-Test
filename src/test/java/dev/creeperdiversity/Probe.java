@@ -81,6 +81,7 @@ public final class Probe {
         eggs(server.overworld());
         survey(server.overworld());
         canopySurvey(server.overworld());
+        treeApproaches(server.overworld());
         saplings(server.overworld());
         exercise(server.overworld());
         snow(server.overworld());
@@ -128,13 +129,13 @@ public final class Probe {
                 boolean b = GenerationRates.NORMAL.tree(ticket, rate);
                 boolean c = GenerationRates.HARD.tree(ticket, rate);
                 boolean legacy = rate == 150 ? ticket % 200 == 0 || ticket == 100 : ticket % rate == 0;
-                check(a == legacy && (!a || b) && (!b || c), "nested tree tickets incl. 0.5.1");
+                check((!legacy || a) && (!a || b) && (!b || c), "nested tree tickets incl. 0.5.1");
                 if (a) easy++;
                 if (b) normal++;
                 if (c) hard++;
             }
-            check(easy * rate == 600 && normal == (rate == 100 ? 10 : rate == 150 ? 6 : 4)
-                && hard == (rate == 100 ? 12 : rate == 150 ? 8 : 5), "exact wild rates " + rate);
+            check(easy == (rate == 100 ? 10 : rate == 150 ? 6 : 4) && normal == 2 * easy
+                && hard == (rate == 100 ? 24 : rate == 150 ? 16 : 10), "exact wild rates " + rate);
         }
         check(TreeGeneration.GROWN == 2000, "sapling rate");
         System.out.println("PASS biome groups, nested wild rates and natural saplings");
@@ -609,6 +610,24 @@ public final class Probe {
             level.players().remove(visitor);
         }
         System.out.println("PASS proximity, game modes, difficulty and monster rule");
+    }
+
+    private static void treeApproaches(ServerLevel level) {
+        var feet = new BlockPos(8, 212, 8);
+        var side = Direction.NORTH;
+        for (int i = 1; i <= 3; i++) {
+            level.setBlockAndUpdate(feet.relative(side, i).below(), Blocks.DIRT.defaultBlockState());
+            check(TreeGeneration.approach(level, feet, side) == i, "supported tree approach " + i);
+        }
+        level.setBlockAndUpdate(feet.north(), Blocks.LEAF_LITTER.defaultBlockState());
+        check(TreeGeneration.approach(level, feet, side) == 3, "leaf litter on approach");
+        level.setBlockAndUpdate(feet.north(2).above(), Blocks.STONE.defaultBlockState());
+        check(TreeGeneration.approach(level, feet, side) == 1, "low ceiling on approach");
+        level.setBlockAndUpdate(feet.north(), Blocks.WATER.defaultBlockState());
+        check(TreeGeneration.approach(level, feet, side) == 0, "wet tree approach");
+        for (int i = 1; i <= 3; i++) for (int y = 1; y >= -1; y--)
+            level.setBlockAndUpdate(feet.relative(side, i).above(y), Blocks.AIR.defaultBlockState());
+        System.out.println("PASS tree approaches, footing, low ceiling, litter and water");
     }
 
     private static void saplings(ServerLevel level) {

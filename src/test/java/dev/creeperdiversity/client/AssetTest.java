@@ -45,10 +45,43 @@ public final class AssetTest {
         System.out.println("PASS five distinct mono Vorbis samples and sound event mappings");
     }
 
+    private static void obsidianFaces() throws Exception {
+        for (var variant : java.util.List.of(dev.creeperdiversity.Variant.OBSIDIAN,
+                dev.creeperdiversity.Variant.CRYING_OBSIDIAN)) {
+            var palette = variant == dev.creeperdiversity.Variant.OBSIDIAN ? Face.OBSIDIAN : Face.CRYING;
+            String path = "/assets/creeperdiversity/items/" + variant.id + "_creeper.json";
+            try (var in = AssetTest.class.getResourceAsStream(path)) {
+                var tints = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8))
+                    .getAsJsonObject().getAsJsonObject("model").getAsJsonArray("tints");
+                if (tints.size() != 6) throw new AssertionError("mineral tints");
+                for (int i=0; i<6; i++) {
+                    if (tints.get(i).getAsJsonObject().get("value").getAsInt() != (0xff000000 | palette[i])
+                            || Face.OBSIDIAN[i] >= Face.CRYING[i]) throw new AssertionError("mineral palette " + i);
+                }
+            }
+            for (int scale : new int[]{1, 2, 4}) {
+                try (var skin = new NativeImage(64 * scale, 32 * scale, true)) {
+                    RockSkins.obsidianFace(skin, variant);
+                    var colors = new java.util.HashSet<Integer>();
+                    for (int y=0; y<skin.getHeight(); y++) for (int x=0; x<skin.getWidth(); x++) {
+                        int u = x / scale - 8, v = y / scale - 8;
+                        boolean marked = u>=0 && v>=0 && u<8 && v<8 && Face.PIXELS[v].charAt(u) != '.';
+                        int pixel = skin.getPixel(x,y);
+                        if (marked != (pixel != 0)) throw new AssertionError("mineral mask");
+                        if (marked) colors.add(pixel);
+                    }
+                    if (colors.size() != 6) throw new AssertionError("mineral skin tones");
+                }
+            }
+        }
+        System.out.println("PASS obsidian and crying palettes, item tints and scaled face masks");
+    }
+
     public static void run() throws Exception {
         new RockSkins().onInitializeClient();
         BlockColors.createDefault();
         verifyIceAudio();
+        obsidianFaces();
         model("mimic");
         model("grass_block_creeper_snow");
         var icons = new java.util.HashSet<Integer>();

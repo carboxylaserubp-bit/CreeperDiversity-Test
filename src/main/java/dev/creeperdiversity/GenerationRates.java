@@ -7,9 +7,9 @@ import net.minecraft.world.level.GameType;
 /** Generation is shared by all players. Never select a profile from the nearest player. */
 enum GenerationRates {
     // Ice tickets out of 8, then wild tree tickets out of 600 by biome group.
-    EASY(1, 6, 4, 3),
-    NORMAL(2, 10, 6, 4),
-    HARD(3, 12, 8, 5);
+    EASY(1, 10, 6, 4),
+    NORMAL(2, 20, 12, 8),
+    HARD(3, 24, 16, 10);
 
     final int iceTickets;
     private final int open, medium, dense;
@@ -37,13 +37,12 @@ enum GenerationRates {
     }
 
     boolean tree(int ticket, int baseDenominator) {
-        if (ticket % 50 != 0) return false;
-        // Order the twelve candidate tickets so the original 1/200, 1/150 and
-        // 1/100 rolls (first 3, 4 and 6) remain subsets of their harder tiers.
-        int rank = ticket / 200 + switch (ticket % 200) {
+        if (ticket % 25 != 0) return false;
+        // Keep ranks 0..11 from 0.6.1 and interleave 12 new candidates.
+        int rank = ticket / 200 + (ticket % 50 == 0 ? 0 : 12) + switch (ticket % 200 / 50) {
             case 0 -> 0;
-            case 100 -> 3;
-            case 50 -> 6;
+            case 2 -> 3;
+            case 1 -> 6;
             default -> 9;
         };
         return rank < switch (baseDenominator) {

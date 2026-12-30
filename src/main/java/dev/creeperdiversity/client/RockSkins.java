@@ -40,8 +40,14 @@ public final class RockSkins implements ClientModInitializer {
         var grass = new java.util.ArrayList<>(tints);
         grass.add(BlockTintSources.grass());
         BlockColorRegistry.register(java.util.List.of(BlockTintSources.constant(0xff000000)), CreeperDiversity.AIR_FACE);
-        for (var mimic : CreeperDiversity.MIMICS.values())
-            BlockColorRegistry.register(mimic.variant == Variant.GRASS ? grass : tints, mimic);
+        for (var mimic : CreeperDiversity.MIMICS.values()) {
+            var colors = mimic.variant == Variant.GRASS ? grass : tints;
+            if (mimic.variant.isObsidian()) {
+                colors = Arrays.stream(obsidianPalette(mimic.variant))
+                    .mapToObj(rgb -> BlockTintSources.constant(0xff000000 | rgb)).toList();
+            }
+            BlockColorRegistry.register(colors, mimic);
+        }
         for (var leaf : CreeperDiversity.LEAVES.values()) {
             var colors = new java.util.ArrayList<>(tints);
             String name = leaf.variant.id;
@@ -201,10 +207,30 @@ public final class RockSkins implements ClientModInitializer {
                         var skin = classicSkin(classic, source, grain.image());
                         if (skin != null) return new TextureContents(skin, null);
                     }
-                    return new TextureContents(compose(material.image(), grain.image(), null, null), null);
+                    var skin = compose(material.image(), grain.image(), null, null);
+                    if (variant.isObsidian()) obsidianFace(skin, variant);
+                    return new TextureContents(skin, null);
                 }
             }
         });
+    }
+
+    private static int[] obsidianPalette(Variant variant) {
+        return variant == Variant.OBSIDIAN ? Face.OBSIDIAN : Face.CRYING;
+    }
+
+    static void obsidianFace(NativeImage skin, Variant variant) {
+        int scale = skin.getWidth() / 64;
+        int[] palette = obsidianPalette(variant);
+        // Keep the moving face slightly clearer than the dormant block.
+        double gain = variant == Variant.OBSIDIAN ? 1.12 : 1;
+        for (int y = 0; y < 8 * scale; y++) for (int x = 0; x < 8 * scale; x++) {
+            char mark = Face.PIXELS[y / scale].charAt(x / scale);
+            if (mark == '.') continue;
+            int u = x + 8 * scale, v = y + 8 * scale;
+            double grain = .88 + (skin.getPixel(u, v) & 31) / 200.0;
+            skin.setPixel(u, v, tint(0xff000000 | palette[mark - '0'], 0xffffff, gain * grain));
+        }
     }
 
     private static TextureContents grassContents(ResourceManager resources, GrassCrown crown, int grassColor)
