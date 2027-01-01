@@ -1,8 +1,8 @@
 # CreeperDiversity
 
-**Minecraft Java 26.3 · Fabric · 0.6.3 公开测试版**
+**Minecraft Java 26.3 · Fabric · 0.6.4 公开测试版**
 
-[下载模组 JAR](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases/download/v0.6.3-beta.1/creeperdiversity-0.6.3%2B26.3.jar) · [版本说明](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases/tag/v0.6.3-beta.1) · [写一句试玩感受](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new?template=playtest.yml)
+[下载模组 JAR](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases/download/v0.6.4-beta.1/creeperdiversity-0.6.4%2B26.3.jar) · [版本说明](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases/tag/v0.6.4-beta.1) · [写一句试玩感受](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new?template=playtest.yml)
 
 刚才那棵树，长着一张苦力怕的脸吗？
 

@@ -8,7 +8,7 @@
 
 已测试的环境为 **Minecraft Java 26.3**、**Java 25**、**Fabric Loader 0.20.1** 和 **Fabric API 0.170.0+26.3**。
 
-1. 在 [Releases](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases) 对应版本的附件中下载 `creeperdiversity-0.6.3+26.3.jar`，或[从源码构建](development.md#从源码构建)。GitHub 的 **Download ZIP** 下载的是源码，不能直接放进游戏。
+1. 在 [Releases](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases) 对应版本的附件中下载 `creeperdiversity-0.6.4+26.3.jar`，或[从源码构建](development.md#从源码构建)。GitHub 的 **Download ZIP** 下载的是源码，不能直接放进游戏。
 2. 将模组 JAR 和对应版本的 Fabric API 放入游戏实例的 `mods` 目录。升级时只保留一个 CreeperDiversity 版本。
 3. 建议新建普通难度的测试世界，允许生成生物和怪物。使用已有存档前请先备份。联机时服务端和所有客户端都需要安装模组及依赖。
 

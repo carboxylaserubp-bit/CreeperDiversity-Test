@@ -7,7 +7,7 @@ body:
     attributes:
       label: "玩的是哪个版本，在哪里走了多久？"
       description: "时间估计一下就行。记得的话，写上难度、单人或联机、新老区块。"
-      placeholder: "例如 0.6.3，普通单人，新世界的森林，约 15 分钟。"
+      placeholder: "例如 0.6.4，普通单人，新世界的森林，约 15 分钟。"
     validations:
       required: true
   - type: textarea
