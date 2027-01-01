@@ -317,6 +317,17 @@ public final class RockSkins implements ClientModInitializer {
         return image.getPixel(x * edge / tile, y * edge / tile);
     }
 
+    // The cactus side leaves its outer columns clear for the spines. Extend the nearest
+    // solid pixel of the row, or the opaque mob skin would show them as black seams.
+    private static int solidPixel(NativeImage image, int x, int y, int tile) {
+        int color = framePixel(image, x, y, tile);
+        for (int step = 1; step < tile && (color >>> 24) < 128; step++) {
+            if (x >= step) color = framePixel(image, x - step, y, tile);
+            if ((color >>> 24) < 128 && x + step < tile) color = framePixel(image, x + step, y, tile);
+        }
+        return color;
+    }
+
     private static int sample(NativeImage image, int x, int y, int width, int height) {
         return image.getPixel(x * image.getWidth() / width, y * image.getHeight() / height);
     }
@@ -356,7 +367,7 @@ public final class RockSkins implements ClientModInitializer {
             boolean green = lawn != null && v < 16 && u < 32 &&
                 (v < 8 ? u >= 8 && u < 16 : v == 8 || (v == 9 && (u * 7 % 11) < 4));
             var source = green ? lawn : material;
-            int color = framePixel(source, x % tile, y % tile, tile);
+            int color = solidPixel(source, x % tile, y % tile, tile);
             // Use the back of the head under the custom six-tone face.
             int ref = sample(grain, face ? x + tile : x, y, skin.getWidth(), skin.getHeight());
             double light = ((ref >> 16 & 255) * .25 + (ref >> 8 & 255) * .6 + (ref & 255) * .15);

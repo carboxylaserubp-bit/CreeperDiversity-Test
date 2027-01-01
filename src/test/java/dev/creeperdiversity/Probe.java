@@ -1038,6 +1038,9 @@ public final class Probe {
                 check(!state.is(BlockTags.MINEABLE_WITH_PICKAXE), "cactus tool");
             } else check(state.is(mimic.variant.isLog() ? BlockTags.MINEABLE_WITH_AXE : mimic.variant == Variant.GRASS ? BlockTags.MINEABLE_WITH_SHOVEL : BlockTags.MINEABLE_WITH_PICKAXE), "tool " + mimic.variant.id);
             check(mimic.asItem() != Items.AIR, "block item " + mimic.variant.id);
+            var real = mimic.variant.material.defaultBlockState();
+            check(state.is(BlockTags.BLOCKS_MOTION_IN_HEIGHTMAP_NO_LEAVES) && state.is(BlockTags.BLOCKS_MOTION_IN_HEIGHTMAP)
+                && state.isSuffocating(level, top) == real.isSuffocating(level, top), "solid like " + mimic.variant.id);
             var loot = Block.getDrops(state, level, top, null, null, pick);
             var silkLoot = Block.getDrops(state, level, top, null, null, silk);
             check(silkLoot.size() == 1 && silkLoot.getFirst().getItem() == mimic.variant.material.asItem(), "silk touch");

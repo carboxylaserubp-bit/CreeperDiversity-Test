@@ -222,10 +222,13 @@ for (const tag of ["needs_diamond_tool", "dragon_immune"]) {
 for (const tag of ["mineable/shovel", "supports_vegetation"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false, values: [ns + ":grass_block_creeper"]});
 }
-for (const tag of ["mineable/axe", "prevents_nearby_leaf_decay", "blocks_motion_no_leaves"]) {
-  output("data/minecraft/tags/block/" + tag, {replace: false,
-    values: tag === "blocks_motion_no_leaves" ? [...logs, ns + ":grass_block_creeper"] : logs});
+for (const tag of ["mineable/axe", "prevents_nearby_leaf_decay"]) {
+  output("data/minecraft/tags/block/" + tag, {replace: false, values: logs});
 }
+// 26.3 reads heightmaps (rain, snow) and suffocation from this tag. Leaves join through
+// minecraft:leaves, and the air face must stay passable.
+output("data/minecraft/tags/block/blocks_motion_no_leaves", {replace: false,
+  values: [...values, ...logs, ns + ":grass_block_creeper", ns + ":cactus_creeper"]});
 assert.equal(leaves.length, 14);
 for (const tag of ["leaves", "mineable/hoe"]) {
   output("data/minecraft/tags/block/" + tag, {replace: false, values: leaves});
