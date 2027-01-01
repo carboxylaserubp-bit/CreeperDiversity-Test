@@ -228,6 +228,9 @@ public final class AssetTest {
                 throw new AssertionError("snow visibility");
             if (model.root().getChild("head").getChild("cd_grass_0").visible != (flower || style.equals("grass_block")))
                 throw new AssertionError("grass visibility");
+            for (int i = 0; i < 2; i++)
+                if (model.root().getChild("head").getChild("cd_grass_" + i).yScale != (flower ? .76f : .58f))
+                    throw new AssertionError("flower height or leaked scale: " + style);
         }
         for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) tones.add(Face.shade(-1, x, y));
         if (tones.size() != 7) throw new AssertionError("expected six tones and the original rock");

@@ -108,7 +108,9 @@ public final class LeafMimicBlock extends LeavesBlock {
         if (warn != warned) level.setBlock(pos, state.setValue(TRIGGERED, warn), UPDATE_CLIENTS);
         if (warn) {
             level.sendParticles(particles(), pos.getX() + .5, pos.getY() - .25, pos.getZ() + .5,
-                10, .32, .15, .32, .02);
+                6, .32, .15, .32, .02);
+            level.sendParticles(particles(), pos.getX() + .5, Math.min(pos.getY() - .25, player.getEyeY() + .15),
+                pos.getZ() + .5, 4, .24, .1, .24, .01);
             level.playSound(null, pos, SoundEvents.LEAF_LITTER_BREAK, SoundSource.HOSTILE, .75f, 1.15f);
         }
         level.scheduleTick(pos, this, warn ? WARNING_TICKS : MimicBlock.INTERVAL);

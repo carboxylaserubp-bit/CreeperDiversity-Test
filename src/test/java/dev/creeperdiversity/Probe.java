@@ -584,6 +584,40 @@ public final class Probe {
             tick.run();
             check(level.getBlockState(top) == state, "monsters disabled");
             rules.set(GameRules.SPAWN_MONSTERS, true, server);
+            visitor.setPos(8.5, 127, 5.5);
+            var warning = net.minecraft.world.level.block.state.properties.BlockStateProperties.TRIGGERED;
+            var roof = top.north().above(2);
+            for (var variant : java.util.List.of(Variant.OAK, Variant.STONE, Variant.DEEPSLATE,
+                    Variant.OBSIDIAN, Variant.CRYING_OBSIDIAN)) {
+                var mimic = (WarnedMimicBlock) variant.mimic();
+                var idle = mimic.defaultBlockState();
+                var lower = variant.base.defaultBlockState();
+                level.setBlockAndUpdate(roof, (variant.isLog() ? Blocks.OAK_LEAVES : Blocks.STONE).defaultBlockState());
+                level.setBlockAndUpdate(top.below(), lower);
+                level.setBlockAndUpdate(top, idle);
+                Runnable poll = () -> mimic.tick(level.getBlockState(top), level, top, level.getRandom());
+                poll.run();
+                check(level.getBlockState(top) == idle.setValue(warning, true), "warning " + variant);
+                visitor.setPos(8.5, 127, .5);
+                poll.run();
+                check(level.getBlockState(top) == idle && level.getBlockState(top.below()) == lower, "retreat " + variant);
+                visitor.setPos(8.5, 127, 5.5);
+                poll.run();
+                level.setBlockAndUpdate(top.north(), Blocks.GLASS.defaultBlockState());
+                poll.run();
+                check(level.getBlockState(top) == idle, "blocked warning " + variant);
+                level.setBlockAndUpdate(top.north(), Blocks.AIR.defaultBlockState());
+                poll.run();
+                check(level.getBlockState(top) == idle.setValue(warning, true), "rearm " + variant);
+                poll.run();
+                check(level.getBlockState(top).isAir() && level.getBlockState(top.below()).isAir(), "wake " + variant);
+            }
+            level.setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
+            // Clear older tree fixtures above this column for the open-sky control.
+            for (int y = roof.getY() + 1; y <= level.getMaxY(); y++)
+                level.setBlockAndUpdate(new BlockPos(roof.getX(), y, roof.getZ()), Blocks.AIR.defaultBlockState());
+            visitor.setPos(8.5, 128.5, 2.5);
+            System.out.println("PASS covered rock and low canopy warning, retreat, obstruction, rearm and wake");
             for (var mode : new GameType[]{GameType.SURVIVAL, GameType.CREATIVE}) {
                 visitor.mode = mode;
                 level.setBlockAndUpdate(top.below(), Blocks.STONE.defaultBlockState());
@@ -610,6 +644,19 @@ public final class Probe {
             level.players().remove(visitor);
         }
         System.out.println("PASS proximity, game modes, difficulty and monster rule");
+        var gate = new BlockPos(8, 254, 8);
+        var box = new net.minecraft.world.level.levelgen.structure.BoundingBox(4, 250, 4, 12, 256, 12);
+        var retreat = gate.north(3).below(2);
+        var loot = gate.north(2).east().below();
+        level.setBlockAndUpdate(retreat, Blocks.NETHERRACK.defaultBlockState());
+        check(ObsidianGeneration.approachWeight(level, box, gate, Direction.NORTH) == 2, "plain side");
+        for (var treasure : java.util.List.of(Blocks.CHEST, Blocks.GOLD_BLOCK)) {
+            level.setBlockAndUpdate(loot, treasure.defaultBlockState());
+            check(ObsidianGeneration.approachWeight(level, box, gate, Direction.NORTH) == 3, "loot side");
+        }
+        level.setBlockAndUpdate(retreat, Blocks.MAGMA_BLOCK.defaultBlockState());
+        check(ObsidianGeneration.approachWeight(level, box, gate, Direction.NORTH) == 2, "unsafe escape");
+        System.out.println("PASS portal approach weights and retreat safety");
     }
 
     private static void treeApproaches(ServerLevel level) {

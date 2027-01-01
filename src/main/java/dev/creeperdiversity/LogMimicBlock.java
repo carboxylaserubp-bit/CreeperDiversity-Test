@@ -22,7 +22,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
 
-final class LogMimicBlock extends MimicBlock {
+final class LogMimicBlock extends WarnedMimicBlock {
     LogMimicBlock(Properties properties, Variant variant) {
         super(properties, variant);
         registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Y));

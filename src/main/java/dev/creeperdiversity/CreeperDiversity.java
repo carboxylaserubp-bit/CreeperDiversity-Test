@@ -75,7 +75,9 @@ public final class CreeperDiversity implements ModInitializer {
             } else {
                 MimicBlock mimic = variant == Variant.CACTUS ? new CactusMimicBlock(properties)
                     : variant.isLog() ? new LogMimicBlock(properties, variant)
-                    : variant == Variant.GRASS ? new GrassMimicBlock(properties) : new MimicBlock(properties, variant);
+                    : variant == Variant.GRASS ? new GrassMimicBlock(properties)
+                    : variant == Variant.PACKED_ICE ? new MimicBlock(properties, variant)
+                    : new WarnedMimicBlock(properties, variant);
                 MIMICS.put(rock, mimic);
                 block = mimic;
             }

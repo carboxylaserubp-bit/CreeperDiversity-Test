@@ -42,7 +42,7 @@ public class MimicBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
-        if (!level.isClientSide()) level.scheduleTick(pos, this, INTERVAL);
+        if (!level.isClientSide() && !old.is(this)) level.scheduleTick(pos, this, INTERVAL);
     }
 
     static boolean open(BlockGetter world, BlockPos top, Direction side) {
@@ -83,10 +83,12 @@ public class MimicBlock extends HorizontalDirectionalBlock {
                         || !level.isLoaded(top.relative(face))) continue;
                 var sight = new ClipContext(origin, eyes, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
                 if (level.clip(sight).getType() != HitResult.Type.MISS) continue;
+                if (this instanceof WarnedMimicBlock ambush && ambush.warn(state, level, top, face)) return;
                 if (awaken(state, level, top)) return;
                 break;
             }
         }
+        if (this instanceof WarnedMimicBlock ambush) ambush.cancelWarning(state, level, top);
         level.scheduleTick(top, this, INTERVAL);
     }
 

@@ -50,15 +50,20 @@ public final class ObsidianGeneration {
                         || (state.is(Blocks.CRYING_OBSIDIAN) && lower.is(Blocks.CRYING_OBSIDIAN)))) continue;
                 if (!world.getBlockState(p.below(2)).isFaceSturdy(world, p.below(2), Direction.UP)) continue;
                 for (var side : Direction.Plane.HORIZONTAL) {
-                    if (path(world, p, side) && random.nextInt(++pairs) == 0)
-                        upright = new Site(p.immutable(), side);
+                    if (!path(world, p, side)) continue;
+                    int weight = approachWeight(world, box, p, side);
+                    pairs += weight;
+                    if (random.nextInt(pairs) < weight) upright = new Site(p.immutable(), side);
                 }
             } else if (upright == null && state.is(Blocks.NETHERRACK)) {
                 var top = p.above(2);
                 if (!box.isInside(top) || !world.getBlockState(p.above()).isAir()
                         || !world.getBlockState(top).isAir() || !world.getBlockState(top.above()).isAir()) continue;
                 for (var side : Direction.Plane.HORIZONTAL) {
-                    if (path(world, top, side) && random.nextInt(++gaps) == 0) fragment = new Site(top, side);
+                    if (!path(world, top, side)) continue;
+                    int weight = approachWeight(world, box, top, side);
+                    gaps += weight;
+                    if (random.nextInt(gaps) < weight) fragment = new Site(top, side);
                 }
             }
         }
@@ -72,6 +77,23 @@ public final class ObsidianGeneration {
             if (!world.setBlock(base, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_CLIENTS)) return;
             if (!place(world, fragment, variant)) world.setBlock(base, old, Block.UPDATE_CLIENTS);
         }
+    }
+
+    // Favor loot beside the approach only if the player can back up a third step.
+    static int approachWeight(ServerLevelAccessor world, BoundingBox box, BlockPos top, Direction side) {
+        if (!clearStep(world, top.relative(side, 3))) return 2;
+        for (int step = 1; step <= 3; step++) {
+            for (var flank : new Direction[]{side.getClockWise(), side.getCounterClockWise()}) {
+                var column = top.relative(side, step).relative(flank);
+                for (int y = -1; y <= 1; y++) {
+                    var at = column.above(y);
+                    if (!box.isInside(at)) continue;
+                    var state = world.getBlockState(at);
+                    if (state.is(Blocks.CHEST) || state.is(Blocks.GOLD_BLOCK)) return 3;
+                }
+            }
+        }
+        return 2;
     }
 
     public static void spike(ServerLevelAccessor world, EndSpike spike) {
@@ -116,15 +138,15 @@ public final class ObsidianGeneration {
     }
 
     private static boolean path(ServerLevelAccessor world, BlockPos top, Direction side) {
-        for (int step = 1; step <= 2; step++) {
-            var p = top.relative(side, step);
-            var floor = p.below(2);
-            var support = world.getBlockState(floor);
-            if (!world.getBlockState(p).isAir() || !world.getBlockState(p.below()).isAir()
-                    || support.is(Blocks.MAGMA_BLOCK) || !support.getFluidState().isEmpty()
-                    || !support.isFaceSturdy(world, floor, Direction.UP)) return false;
-        }
-        return true;
+        return clearStep(world, top.relative(side)) && clearStep(world, top.relative(side, 2));
+    }
+
+    private static boolean clearStep(ServerLevelAccessor world, BlockPos p) {
+        var floor = p.below(2);
+        var support = world.getBlockState(floor);
+        return world.getBlockState(p).isAir() && world.getBlockState(p.below()).isAir()
+            && !support.is(Blocks.MAGMA_BLOCK) && support.getFluidState().isEmpty()
+            && support.isFaceSturdy(world, floor, Direction.UP);
     }
 
     private static boolean place(ServerLevelAccessor world, Site site, Variant variant) {

@@ -57,7 +57,11 @@ abstract class CreeperModelMixin {
             && "cactus_flower".equals(((FabricRenderState) state).getData(RockSkins.CROWN));
         boolean show = (grass && !snowy) || flower;
         head.getChild("cd_leaves").visible = skin != null && skin.endsWith("_log");
-        head.getChild("cd_grass_0").visible = show;
-        head.getChild("cd_grass_1").visible = show;
+        for (int i = 0; i < 2; i++) {
+            var plane = head.getChild("cd_grass_" + i);
+            plane.visible = show;
+            // The vanilla flower has ten visible rows. Raise its tip by 1.8 model pixels.
+            plane.yScale = flower ? .76f : .58f;
+        }
     }
 }

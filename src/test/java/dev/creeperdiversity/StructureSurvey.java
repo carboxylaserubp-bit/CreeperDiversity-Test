@@ -78,6 +78,47 @@ final class StructureSurvey {
         return found;
     }
 
+    // Sample a walking-speed route in the temporary world. No combat or pathfinding time included.
+    private static void circle(ServerLevel end, int x, int z, int r, BoundingBox box) {
+        var sites = new java.util.ArrayList<BlockPos>();
+        for (var p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()))
+            if (end.getBlockState(p).getBlock() instanceof MimicBlock m && m.variant.isObsidian())
+                sites.add(p.immutable());
+        var visitor = new net.minecraft.server.level.ServerPlayer(end.getServer(), end,
+            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Walker"),
+            net.minecraft.server.level.ClientInformation.createDefault()) {
+            @Override public net.minecraft.world.level.GameType gameMode() {
+                return net.minecraft.world.level.GameType.SURVIVAL;
+            }
+        };
+        visitor.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(end.getServer(),
+            new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND), visitor,
+            net.minecraft.server.network.CommonListenerCookie.createInitial(visitor.getGameProfile(), false)) {
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+        };
+        var times = new java.util.ArrayList<Integer>();
+        double radius = r + 1.8;
+        end.players().add(visitor);
+        try {
+            for (int t = 0; t * .215 < Math.TAU * radius; t += MimicBlock.INTERVAL) {
+                double angle = t * .215 / radius;
+                double px = x + .5 + radius * Math.sin(angle), pz = z + .5 - radius * Math.cos(angle);
+                int y = end.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                    (int) Math.floor(px), (int) Math.floor(pz));
+                visitor.setPos(px, y, pz);
+                for (var p : sites) {
+                    var state = end.getBlockState(p);
+                    if (!(state.getBlock() instanceof MimicBlock mimic)) continue;
+                    mimic.tick(state, end, p, end.getRandom());
+                    if (end.getBlockState(p).isAir()) times.add(t);
+                }
+            }
+        } finally {
+            end.players().remove(visitor);
+        }
+        System.out.println("SURVEY survival circle " + x + "," + z + " wake ticks " + times + " sites " + sites.size());
+    }
+
     static void run(ServerLevel overworld) {
         natural(overworld);
         var server = overworld.getServer();
@@ -87,7 +128,9 @@ final class StructureSurvey {
             int x = s.getCenterX(), z = s.getCenterZ(), y = s.getHeight(), r = s.getRadius();
             end.getChunk(x >> 4, z >> 4);
             check(end.getBlockState(new BlockPos(x,y,z)).is(Blocks.BEDROCK), "pillar cap");
-            int count = scan(end, new BoundingBox(x-r, 46, z-r, x+r, y, z+r));
+            var box = new BoundingBox(x-r, 46, z-r, x+r, y, z+r);
+            int count = scan(end, box);
+            if (count > 1) circle(end, x, z, r, box);
             pillars += count;
             if (count > 0) occupied++;
         }
