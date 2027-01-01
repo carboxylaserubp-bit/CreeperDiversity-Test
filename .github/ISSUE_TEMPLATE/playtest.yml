@@ -1,0 +1,35 @@
+name: "试玩感受"
+description: "走了很久都没遇到、第一次就被吓到、成功避开伏击，都欢迎记录。"
+title: "[试玩] "
+body:
+  - type: input
+    id: context
+    attributes:
+      label: "玩的是哪个版本，在哪里走了多久？"
+      description: "时间估计一下就行。记得的话，写上难度、单人或联机、新老区块。"
+      placeholder: "例如 0.6.3，普通单人，新世界的森林，约 15 分钟。"
+    validations:
+      required: true
+  - type: textarea
+    id: moment
+    attributes:
+      label: "哪一刻最值得说？"
+      description: "大概遇到几次？第一眼看到或听到什么，接着做了什么？没遇到也可以只写走过的地方。"
+      placeholder: "例如两次。第一次听见树叶响就抬头看，结果没跑掉。第二次听到就往外冲，躲开了。"
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: "自然遭遇的频率怎么样？（选填）"
+      options:
+        - "一次都没碰到"
+        - "偏少"
+        - "刚好"
+        - "偏多"
+        - "只试了手动布置或刷怪蛋"
+  - type: textarea
+    id: change
+    attributes:
+      label: "最想保留或调整的一点（选填）"
+      description: "可以写预警、外观、地形缺口或别的感受。反馈公开可见，截图请遮住个人信息和服务器地址。"

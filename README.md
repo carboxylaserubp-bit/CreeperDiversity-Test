@@ -1,10 +1,10 @@
 # CreeperDiversity
 
-**Minecraft Java 26.3 · Fabric · 当前版本 0.6.3**
+**Minecraft Java 26.3 · Fabric · 0.6.3 公开测试版**
 
 进矿洞时，留意岩壁上那张脸。哪怕你背对着它经过，藏在石头里的苦力怕也可能从身后钻出来。出了矿洞也别放松。草坡会动，树干上也会长出眼睛。发现可疑的树，绕到背后用斧头给它去皮。要是头顶突然沙沙作响、落下几片叶子，先跑出树冠再回头看。
 
-[开发计划](#开发计划) · [安装与试玩](#安装与试玩) · [自然生成](#自然生成) · [反馈问题](#反馈问题) · [从源码构建](#从源码构建)
+[公测下载](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases) · [写一句试玩感受](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new?template=playtest.yml) · [开发计划](#开发计划) · [安装与试玩](#安装与试玩) · [自然生成](#自然生成) · [反馈问题](#反馈问题) · [从源码构建](#从源码构建)
 
 ## 0.6.3 · 看清伏击从哪儿来
 
@@ -74,7 +74,7 @@
 
 听见冰壁传来三声「叮」，先拉开距离。浮冰苦力怕点燃引信时，服务端会从五种音高里等概率选择一整段提示音，替代原版嘶嘶声。三声一起变调，联机时同一次引爆使用同一档。爆炸声、伤害、引信计时和其他变种的声音保持原样。引信完全复位后再次点燃会重新抽取，有可能和上次相同。
 
-**音效出处**　提示音改编自[光厂《叮叮叮提醒》编号 62729](https://www.vjbgm.com/sound-effects/detail/62729)。整段分别移调 −6、−3、+1、+3、+6 半音，低音档额外减弱敲击之间的余音。仓库和默认 JAR 只收录五档改编音效，不含原始 MP3 或原调版本。光厂是素材获取平台，原作者及再分发许可尚未核实。详见[音效来源说明](tools/sounds/SOURCE.txt)。
+**音效出处**　提示音改编自[光厂《叮叮叮提醒》编号 62729](https://www.vjbgm.com/sound-effects/detail/62729)。整段分别移调 −6、−3、+1、+3、+6 半音，低音档额外减弱敲击之间的余音。仓库和默认 JAR 只收录五档改编音效，不含原始 MP3 或原调版本。光厂为素材获取平台。模组作者已确认上述五档改编音效可随本模组再分发。详见[音效来源说明](tools/sounds/SOURCE.txt)。
 
 ![普通苦力怕与浮冰苦力怕实机对比](docs/packed-ice.png)
 
@@ -160,7 +160,7 @@
 
 已测试的环境为 **Minecraft Java 26.3**、**Java 25**、**Fabric Loader 0.20.1** 和 **Fabric API 0.170.0+26.3**。
 
-1. 使用本分支的 `creeperdiversity-0.6.3+26.3.jar`，或按下方说明[从源码构建](#从源码构建)。GitHub 的 **Download ZIP** 下载的是源码，不能直接放进游戏。
+1. 在 [Releases](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/releases) 对应版本的附件中下载 `creeperdiversity-0.6.3+26.3.jar`，或按下方说明[从源码构建](#从源码构建)。GitHub 的 **Download ZIP** 下载的是源码，不能直接放进游戏。
 2. 将模组 JAR 和对应版本的 Fabric API 放入游戏实例的 `mods` 目录。升级时只保留一个 CreeperDiversity 版本。
 3. 建议新建普通难度的测试世界，允许生成生物和怪物。使用已有存档前请先备份。联机时服务端和所有客户端都需要安装模组及依赖。
 
@@ -309,6 +309,8 @@
 </details>
 
 ## 反馈问题
+
+**试玩反馈**　写下版本、难度、地点、大致时长和遭遇次数就够了。没遇到也欢迎记录。如果发生过伏击，第一次注意到什么？下次还会怎么做？
 
 先看看 [已有反馈](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues)。如果还没人提过，点 [New issue](https://github.com/carboxylaserubp-bit/CreeperDiversity-Test/issues/new/choose) 选择表单，或直接使用下面的入口。
 
