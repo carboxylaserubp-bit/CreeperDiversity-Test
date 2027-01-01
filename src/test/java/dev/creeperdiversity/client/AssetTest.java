@@ -150,6 +150,12 @@ public final class AssetTest {
                 }
             }
             if (pixels == 0 || pixels == 256) throw new AssertionError("missing flower or transparency");
+            // The side texture is clear between the spines. None of that may reach the opaque body.
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 64; x++) {
+                boolean face = x >= 8 && x < 16 && y >= 8 && y < 16;
+                if (face || (y < 16 && x >= 32) || (pattern.getPixel(x, y) >>> 24) < 128) continue;
+                if ((skin.getPixel(x, y) & 0xffffff) == 0) throw new AssertionError("cactus seam " + x + "," + y);
+            }
         }
         var crowns = new java.util.HashSet<Integer>();
         for (var crown : GrassCrown.values()) {
